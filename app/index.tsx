@@ -99,7 +99,7 @@ export default function GhostlineHome() {
   const [slotDraft, setSlotDraft] = useState("");
   const [transferOpen, setTransferOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [, setMuted] = useState(false);
   const [held, setHeld] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
