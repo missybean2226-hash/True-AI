@@ -151,9 +151,18 @@ export default function GhostlineHome() {
       return;
     }
     try {
+      if (isGhostlineDefaultDialer()) {
+        const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CALL_PHONE);
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          Alert.alert("Permission needed", "Allow phone-call permission to place a cellular call from Ghostline.");
+          return;
+        }
+        if (!placeNativeCall(digits)) Alert.alert("Call not placed", "Android Telecom could not start this call. Your number was not dialed.");
+        return;
+      }
       await Linking.openURL("tel:" + digits);
     } catch {
-      Alert.alert("Phone app unavailable", "This device did not open the system phone dialer.");
+      Alert.alert("Phone app unavailable", "This device did not open the phone dialer.");
     }
   };
 
@@ -211,7 +220,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.callActions}>
         <NeonButton label="OPEN PHONE DIALER" onPress={startSystemDial} />
-        <Text style={styles.helperText}>Hands off to Android's phone app. Ghostline does not place or manage the call yet.</Text>
+        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Opens the current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
       </View>
       <View style={styles.previewRow}>
         <NeonButton label="PREVIEW ACTIVE CALL" compact onPress={() => setScreen("active")} />
@@ -307,11 +316,21 @@ export default function GhostlineHome() {
           <Text style={styles.editMark}>EDIT</Text>
         </Pressable>
       ))}
-      <Text style={styles.sectionTitle}>PROTOTYPE TOOLS</Text>
+      <Text style={styles.sectionTitle}>PHONE APP</Text>
+      <View style={styles.aboutCard}>
+        <Text style={styles.aboutTitle}>{isDefaultDialer ? "GHOSTLINE IS DEFAULT" : "DEFAULT PHONE APP NOT SET"}</Text>
+        <Text style={styles.aboutText}>Android must approve Ghostline as the default phone app before it can receive and present real cellular calls. Incoming and ongoing call screens are provided by the native Android Telecom interface.</Text>
+        {!isDefaultDialer && <View style={{ marginTop: 12 }}><NeonButton label="SET AS DEFAULT PHONE APP" onPress={() => {
+          const launched = requestGhostlineDefaultDialer();
+          if (!launched) Alert.alert("Unavailable", "Android could not open the default phone app request on this device.");
+          else Alert.alert("Confirm in Android", "Choose Ghostline in the Android system prompt. You can change the default phone app in Android Settings at any time.");
+        }} /></View>}
+      </View>
+      <Text style={styles.sectionTitle}>PREVIEW TOOLS</Text>
       <NeonButton label="PREVIEW INCOMING CALL" onPress={() => setScreen("incoming")} />
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>TELECOM STATUS</Text>
-        <Text style={styles.aboutText}>Not connected. This build opens the Android system dialer only. Real in-call controls and carrier transfer require a native Android default-dialer service and device/network support.</Text>
+        <Text style={styles.aboutText}>Native incoming and ongoing call screens are handled by Android Telecom after Ghostline is approved as the default phone app. Carrier transfer remains separately capability-gated and is not enabled in this build.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
