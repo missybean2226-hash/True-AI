@@ -22,6 +22,15 @@ class GhostlineInCallService : InCallService() {
     serviceInstance = this
   }
 
+  override fun onBringToForeground(showDialpad: Boolean) {
+    super.onBringToForeground(showDialpad)
+    val intent = Intent(this, GhostlineCallActivity::class.java).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+      putExtra("show_dialpad", showDialpad)
+    }
+    startActivity(intent)
+  }
+
   override fun onCallAdded(call: Call) {
     super.onCallAdded(call)
     serviceInstance = this
