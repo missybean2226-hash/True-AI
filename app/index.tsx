@@ -100,6 +100,7 @@ export default function GhostlineHome() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
+  const [listenMode, setListenMode] = useState(false);
   const [held, setHeld] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -215,7 +216,8 @@ export default function GhostlineHome() {
         <Text style={styles.callTimer}>00:42</Text>
       </View>
       <View style={styles.callControls}>
-        <NeonButton compact label={muted ? "UNMUTE" : "MUTE"} onPress={() => setMuted(value => !value)} />
+        <NeonButton compact label={muted ? "UNMUTE" : "MUTE"} onPress={() => { setMuted(value => !value); setListenMode(false); }} />
+        <NeonButton compact label={listenMode ? "HOST LISTEN: ON" : "HOST LISTEN MODE"} onPress={() => { setListenMode(value => !value); setMuted(value => !value); }} />
         <NeonButton compact label={held ? "RESUME" : "HOLD"} onPress={() => setHeld(value => !value)} />
         <NeonButton compact label={speaker ? "EARPIECE" : "SPEAKER"} onPress={() => setSpeaker(value => !value)} />
         <NeonButton compact label="KEYPAD" onPress={() => setKeypadOpen(value => !value)} />
@@ -228,6 +230,12 @@ export default function GhostlineHome() {
               <Text style={styles.inlineKeyText}>{key}</Text>
             </Pressable>
           ))}
+        </View>
+      )}
+      {listenMode && (
+        <View style={styles.listenPanel} accessibilityRole="alert">
+          <Text style={styles.listenTitle}>HOST MODE • MICROPHONE MUTED</Text>
+          <Text style={styles.listenText}>You remain connected and can hear the conversation. The other participants can speak to each other. You have not transferred or left the call.</Text>
         </View>
       )}
       <View style={styles.transferArea}>
@@ -412,6 +420,9 @@ const styles = StyleSheet.create({
   inlineKeypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginVertical: 12 },
   inlineKey: { width: "28%", padding: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 14, alignItems: "center", backgroundColor: theme.surface },
   inlineKeyText: { color: theme.text, fontSize: 19 },
+  listenPanel: { borderWidth: 1, borderColor: theme.orange, backgroundColor: "#21140D", borderRadius: 14, padding: 13, marginTop: 14 },
+  listenTitle: { color: theme.orangeBright, fontSize: 11, fontWeight: "900", letterSpacing: 1.4, textAlign: "center" },
+  listenText: { color: theme.textSecondary, fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 6 },
   transferArea: { alignItems: "center", marginVertical: 18 },
   ghostButton: { alignItems: "center", padding: 8 },
   hoodShape: { width: 94, height: 94, borderRadius: 47, backgroundColor: "#171317", borderWidth: 2, borderColor: theme.orange, alignItems: "center", justifyContent: "center", shadowColor: theme.crimson, shadowOpacity: 0.75, shadowRadius: 15, elevation: 7 },
