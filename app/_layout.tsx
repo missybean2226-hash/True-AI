@@ -4,7 +4,7 @@ import { StatusBar } from "react-native";
 export default function RootLayout() {
   return (
     <>
-      <StatusBar barStyle="light-content" backgroundColor="#0C0C0E" />
+      <StatusBar barStyle="light-content" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#0C0C0E" } }} />
     </>
   );
