@@ -118,7 +118,7 @@ export default function GhostlineHome() {
       const incoming = url?.startsWith("tel:") ? decodeURIComponent(url.slice(4)) : "";
       if (incoming) setNumber(incoming);
     });
-    const appState = require("react-native").AppState.addEventListener("change", state => {
+    const appState = require("react-native").AppState.addEventListener("change", (state: import("react-native").AppStateStatus) => {
       if (state === "active") refreshRole();
     });
     return () => { subscription.remove(); appState.remove(); };
