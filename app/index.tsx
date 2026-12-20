@@ -64,14 +64,6 @@ function Header({ subtitle }: { subtitle: string }) {
   );
 }
 
-function SimulationBanner() {
-  return (
-    <View style={styles.simulationBanner} accessibilityRole="alert">
-      <Text style={styles.simulationText}>/// SIMULATION MODE — NO LIVE CALL CONTROL ///</Text>
-    </View>
-  );
-}
-
 function GhostTransferButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
@@ -182,7 +174,7 @@ export default function GhostlineHome() {
   const renderDialer = () => (
     <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header subtitle="PRIVATE CELLULAR INTERFACE" />
-      <SimulationBanner />
+
       <View style={styles.sloganWrap}>
         <Text style={styles.slogan}>WE DO NOT FORGIVE.</Text>
         <Text style={styles.slogan}>WE DO NOT FORGET.</Text>
@@ -232,7 +224,7 @@ export default function GhostlineHome() {
   const renderActive = () => (
     <ScrollView contentContainerStyle={styles.scrollContent}>
       <Header subtitle="ACTIVE CALL INTERFACE PREVIEW" />
-      <SimulationBanner />
+
       <View style={styles.callIdentity}>
         <View style={styles.avatar}><Text style={styles.avatarGlyph}>G</Text></View>
         <Text style={styles.callName}>DEMO CALL</Text>
@@ -274,7 +266,7 @@ export default function GhostlineHome() {
   const renderIncoming = () => (
     <View style={styles.screenPad}>
       <Header subtitle="INCOMING CALL PREVIEW" />
-      <SimulationBanner />
+
       <View style={styles.incomingCenter}>
         <View style={styles.avatarLarge}><Text style={styles.avatarGlyph}>G</Text></View>
         <Text style={styles.incomingTitle}>INCOMING DEMO</Text>
@@ -291,7 +283,7 @@ export default function GhostlineHome() {
   const renderRecents = () => (
     <View style={styles.screenPad}>
       <Header subtitle="RECENT ACTIVITY" />
-      <SimulationBanner />
+
       <View style={styles.emptyState}>
         <Text style={styles.emptyMark}>◌</Text>
         <Text style={styles.emptyTitle}>NO CALL HISTORY</Text>
@@ -303,7 +295,7 @@ export default function GhostlineHome() {
   const renderSettings = () => (
     <ScrollView contentContainerStyle={styles.scrollContent}>
       <Header subtitle="PRIVATE CONFIGURATION" />
-      <SimulationBanner />
+
       <Text style={styles.sectionTitle}>TRANSFER DESTINATIONS</Text>
       <Text style={styles.helperText}>Four private slots. Numbers are stored in Android Keystore-backed secure storage. No contacts permission is requested.</Text>
       {slots.map((slot, index) => (
