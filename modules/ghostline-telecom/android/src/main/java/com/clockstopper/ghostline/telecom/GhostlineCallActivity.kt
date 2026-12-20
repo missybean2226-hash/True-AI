@@ -1,171 +1,169 @@
 package com.clockstopper.ghostline.telecom
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.telecom.Call
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.Locale
+import android.graphics.Color
+import android.graphics.Typeface
 
 class GhostlineCallActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
-  private lateinit var caller: TextView
+  private lateinit var title: TextView
   private lateinit var number: TextView
   private lateinit var state: TextView
-  private lateinit var timer: TextView
   private lateinit var controls: LinearLayout
-  private var connectedAt = 0L
-
-  private val ticker = object : Runnable {
-    override fun run() { render(); handler.postDelayed(this, 750) }
+  private var keypadVisible = false
+  private val orange = Color.rgb(255, 94, 0)
+  private val crimson = Color.rgb(217, 4, 41)
+  private val bg = Color.rgb(12, 12, 14)
+  private val poll = object : Runnable {
+    override fun run() {
+      if (!isFinishing) { refresh(); handler.postDelayed(this, 700) }
+    }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (android.os.Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-    else {
-      @Suppress("DEPRECATION")
-      window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    if (android.os.Build.VERSION.SDK_INT >= 27) {
+      setShowWhenLocked(true)
+      setTurnScreenOn(true)
     }
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    window.statusBarColor = Color.rgb(8, 8, 10)
-    window.navigationBarColor = Color.rgb(8, 8, 10)
     buildUi()
-    handleAction(intent?.action)
+    refresh()
   }
 
-  override fun onNewIntent(intent: android.content.Intent) {
-    super.onNewIntent(intent); setIntent(intent); handleAction(intent.action); render()
-  }
-  override fun onResume() { super.onResume(); handler.removeCallbacks(ticker); handler.post(ticker) }
-  override fun onPause() { handler.removeCallbacks(ticker); super.onPause() }
+  override fun onResume() { super.onResume(); handler.post(poll) }
+  override fun onPause() { handler.removeCallbacks(poll); super.onPause() }
 
   private fun buildUi() {
     val root = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(dp(22), dp(28), dp(22), dp(22)); setBackgroundColor(Color.rgb(8, 8, 10))
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER_HORIZONTAL
+      setPadding(28, 40, 28, 28)
+      setBackgroundColor(bg)
     }
-    root.addView(label("GHOSTLINE", 27f, ORANGE, true).apply { letterSpacing = .2f }, match())
-    caller = label("CELLULAR CALL", 25f, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = .06f }
-    root.addView(caller, match().apply { topMargin = dp(58) })
-    number = label("", 16f, Color.LTGRAY, false).apply { gravity = Gravity.CENTER }
-    root.addView(number, match())
-    state = label("", 12f, ORANGE, true).apply { gravity = Gravity.CENTER; letterSpacing = .12f }
-    root.addView(state, match().apply { topMargin = dp(18) })
-    timer = label("", 18f, ORANGE, true).apply { gravity = Gravity.CENTER }
-    root.addView(timer, match().apply { topMargin = dp(8) })
-    root.addView(LinearLayout(this), LinearLayout.LayoutParams(1, 0, 1f))
+    root.addView(text("GHOSTLINE", 27, orange, true).apply { letterSpacing = 0.22f }, matchWrap())
+    title = text("CALL", 20, Color.WHITE, true)
+    root.addView(title, matchWrap(0, 32))
+    number = text("", 16, Color.LTGRAY, false)
+    root.addView(number, matchWrap(0, 8))
+    state = text("Connecting", 13, orange, false)
+    root.addView(state, matchWrap(0, 14))
     controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-    root.addView(controls, match())
-    root.addView(label("PRIVATE CELLULAR INTERFACE", 9f, MUTED, true).apply {
-      gravity = Gravity.CENTER; letterSpacing = .16f
-    }, match().apply { topMargin = dp(22) })
+    root.addView(controls, LinearLayout.LayoutParams(-1, 0, 1f))
     setContentView(root)
-    render()
   }
 
-  private fun render() {
-    if (!::controls.isInitialized) return
-    val call = GhostlineInCallService.currentCall()
-    if (call == null || call.state == Call.STATE_DISCONNECTED) {
-      caller.text = "NO ACTIVE CALL"; number.text = ""; state.text = "CALL ENDED"; timer.text = ""
-      controls.removeAllViews(); addRow(listOf(actionButton("CLOSE", 0xFF281812.toInt()) { finish() }))
-      return
-    }
-    caller.text = call.details.callerDisplayName?.takeIf { it.isNotBlank() } ?: "CELLULAR CALL"
-    number.text = call.details.handle?.schemeSpecificPart.orEmpty()
+  private fun refresh() {
+    val call = GhostlineInCallService.primaryCall()
+    if (call == null) { finish(); return }
+    val incoming = call.state == android.telecom.Call.STATE_RINGING
+    number.text = call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller"
+    title.text = if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
     state.text = when (call.state) {
-      Call.STATE_RINGING -> "INCOMING CALL"
-      Call.STATE_DIALING -> "CALLING"
-      Call.STATE_CONNECTING -> "CONNECTING"
-      Call.STATE_ACTIVE -> "CONNECTED"
-      Call.STATE_HOLDING -> "ON HOLD"
-      Call.STATE_DISCONNECTING -> "ENDING"
-      else -> "CALL"
+      android.telecom.Call.STATE_RINGING -> "Ringing"
+      android.telecom.Call.STATE_DIALING -> "Calling…"
+      android.telecom.Call.STATE_CONNECTING -> "Connecting…"
+      android.telecom.Call.STATE_ACTIVE -> "Connected"
+      android.telecom.Call.STATE_HOLDING -> "On hold"
+      android.telecom.Call.STATE_DISCONNECTED -> "Call ended"
+      else -> "Call update"
     }
-    if (call.state == Call.STATE_ACTIVE && connectedAt == 0L) connectedAt = System.currentTimeMillis()
-    timer.text = if (connectedAt > 0 && call.state == Call.STATE_ACTIVE) {
-      val seconds = ((System.currentTimeMillis() - connectedAt) / 1000L).coerceAtLeast(0)
-      String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
-    } else ""
+    renderControls(incoming, call.state == android.telecom.Call.STATE_ACTIVE || call.state == android.telecom.Call.STATE_HOLDING)
+  }
+
+  private fun renderControls(incoming: Boolean, connected: Boolean) {
     controls.removeAllViews()
-    if (call.state == Call.STATE_RINGING) {
-      addRow(listOf(
-        actionButton("DECLINE", 0xFF5F0C1B.toInt()) { GhostlineInCallService.reject(); finish() },
-        actionButton("ANSWER", 0xFF5D2B08.toInt()) { GhostlineInCallService.answer(); render() }
-      ))
+    if (keypadVisible && connected && !incoming) { renderKeypad(); return }
+    if (incoming) {
+      addActionRow(
+        button("DECLINE", crimson) { GhostlineInCallService.reject(); finish() },
+        button("ANSWER", orange) { GhostlineInCallService.answer(); refresh() }
+      )
       return
     }
-    val muted = GhostlineInCallService.snapshot()["muted"] as? Boolean ?: false
-    val held = call.state == Call.STATE_HOLDING
-    addRow(listOf(
-      actionButton(if (muted) "MIC" else "MUTE", 0xFF281812.toInt()) {
-        GhostlineInCallService.setMicrophoneMuted(!muted); render()
+    if (!connected) {
+      addActionRow(button("END CALL", crimson) { GhostlineInCallService.disconnect(); finish() })
+      return
+    }
+    addActionRow(
+      button("MUTE", orange) {
+        val wasMuted = GhostlineInCallService.snapshot()["muted"].toString().toBoolean()
+        GhostlineInCallService.setMicrophoneMuted(!wasMuted)
       },
-      actionButton(if (held) "RESUME" else "HOLD", 0xFF281812.toInt()) {
-        GhostlineInCallService.setHeld(!held); render()
+      button(if (GhostlineInCallService.primaryCall()?.state == android.telecom.Call.STATE_HOLDING) "RESUME" else "HOLD", orange) {
+        GhostlineInCallService.toggleHold()
       }
-    ))
-    addRow(listOf(
-      actionButton("SPEAKER", 0xFF281812.toInt()) { GhostlineInCallService.setRoute("speaker") },
-      actionButton("EARPIECE", 0xFF281812.toInt()) { GhostlineInCallService.setRoute("earpiece") },
-      actionButton("BLUETOOTH", 0xFF281812.toInt()) { GhostlineInCallService.setRoute("bluetooth") }
-    ))
-    addRow(listOf(
-      actionButton("KEYPAD", 0xFF281812.toInt()) { showKeypad() },
-      actionButton("END CALL", 0xFF5F0C1B.toInt()) { GhostlineInCallService.disconnect(); finish() }
-    ))
+    )
+    val audioRow = mutableListOf<View>()
+    audioRow.add(button(if (GhostlineInCallService.snapshot()["speaker"].toString().toBoolean()) "EARPIECE" else "SPEAKER", orange) {
+      GhostlineInCallService.setSpeaker(!GhostlineInCallService.snapshot()["speaker"].toString().toBoolean())
+    })
+    if (GhostlineInCallService.snapshot()["bluetoothAvailable"].toString().toBoolean()) {
+      audioRow.add(button("BLUETOOTH", orange) {
+        val enabled = GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()
+        GhostlineInCallService.setBluetooth(!enabled)
+      })
+    }
+    addActionRow(*audioRow.toTypedArray())
+    addActionRow(button("KEYPAD", orange) { keypadVisible = true; renderKeypad() })
+    addActionRow(button("END CALL", crimson) { GhostlineInCallService.disconnect(); finish() })
   }
 
-  private fun showKeypad() {
-    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
-    listOf("123", "456", "789", "*0#").forEach { digits ->
-      val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-      digits.forEach { digit ->
-        line.addView(actionButton(digit.toString(), 0xFF281812.toInt()) {
-          GhostlineInCallService.playDtmf(digit.toString())
-        }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+  private fun renderKeypad() {
+    controls.removeAllViews()
+    val grid = GridLayout(this).apply { columnCount = 3 }
+    "123456789*0#".forEach { digit ->
+      val b = button(digit.toString(), orange) {
+        GhostlineInCallService.playDtmf(digit)
+        handler.postDelayed({ GhostlineInCallService.stopDtmf() }, 160)
       }
-      panel.addView(line, match())
+      grid.addView(b, GridLayout.LayoutParams().apply {
+        width = 0
+        height = 64
+        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+        setMargins(5, 4, 5, 4)
+      })
     }
-    AlertDialog.Builder(this).setTitle("KEYPAD").setView(panel).setNegativeButton("CLOSE", null).show()
+    controls.addView(grid, LinearLayout.LayoutParams(-1, -2))
+    addActionRow(button("BACK", orange) { keypadVisible = false; refresh() })
+    addActionRow(button("END CALL", crimson) { GhostlineInCallService.disconnect(); finish() })
   }
 
-  private fun handleAction(action: String?) {
-    when (action) {
-      GhostlineInCallService.ACTION_ANSWER -> GhostlineInCallService.answer()
-      GhostlineInCallService.ACTION_DECLINE -> { GhostlineInCallService.reject(); finish() }
-      GhostlineInCallService.ACTION_END -> { GhostlineInCallService.disconnect(); finish() }
+  private fun addActionRow(vararg views: View) {
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(5, 7, 5, 7) }) }
+    controls.addView(row, LinearLayout.LayoutParams(-1, -2))
+  }
+
+  private fun button(label: String, color: Int, action: () -> Unit): Button =
+    Button(this).apply {
+      text = label
+      textSize = 12f
+      setTextColor(Color.WHITE)
+      setBackgroundTintList(android.content.res.ColorStateList.valueOf(if (label == "END CALL" || label == "DECLINE") crimson else Color.rgb(37, 24, 18)))
+      isAllCaps = true
+      setOnClickListener { action() }
     }
-  }
 
-  private fun addRow(buttons: List<Button>) {
-    val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-    buttons.forEach { line.addView(it, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-      setMargins(dp(4), dp(5), dp(4), dp(5))
-    }) }
-    controls.addView(line, match())
-  }
-  private fun actionButton(value: String, background: Int, action: () -> Unit) = Button(this).apply {
-    text = value; textSize = 10f; isAllCaps = true; setTextColor(ORANGE)
-    setBackgroundColor(background); typeface = Typeface.DEFAULT_BOLD; setOnClickListener { action() }
-  }
-  private fun label(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
-    text = value; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
-  }
-  private fun match() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-  private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+  private fun text(value: String, size: Int, color: Int, bold: Boolean) =
+    TextView(this).apply {
+      text = value
+      textSize = size.toFloat()
+      setTextColor(color)
+      gravity = Gravity.CENTER
+      if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
 
-  companion object {
-    private const val ORANGE = 0xFFFF6B1A.toInt()
-    private const val MUTED = 0xFF77717A.toInt()
-  }
+  private fun matchWrap(top: Int = 0, bottom: Int = 0) =
+    LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, top, 0, bottom) }
 }

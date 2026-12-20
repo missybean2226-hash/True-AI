@@ -3,171 +3,163 @@ package com.clockstopper.ghostline.telecom
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.Person
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.telecom.Call
-import android.telecom.CallAudioState
 import android.telecom.InCallService
+import android.telecom.VideoProfile
 import java.util.concurrent.CopyOnWriteArrayList
 
 class GhostlineInCallService : InCallService() {
+  private val callbacks = mutableMapOf<Call, Call.Callback>()
+
+  override fun onCreate() {
+    super.onCreate()
+    serviceInstance = this
+  }
+
   override fun onCallAdded(call: Call) {
     super.onCallAdded(call)
     serviceInstance = this
-    calls.addIfAbsent(call)
+    managedCalls.addIfAbsent(call)
+    val callback = object : Call.Callback() {
+      override fun onStateChanged(call: Call, state: Int) {
+        publishState()
+        updateCallNotification(call)
+      }
+      override fun onDetailsChanged(call: Call, details: Call.Details) {
+        publishState()
+        updateCallNotification(call)
+      }
+    }
+    callbacks[call] = callback
     call.registerCallback(callback)
     updateCallNotification(call)
+    publishState()
   }
 
   override fun onCallRemoved(call: Call) {
-    call.unregisterCallback(callback)
-    calls.remove(call)
-    if (calls.isEmpty()) {
-      if (serviceInstance === this) serviceInstance = null
-      muted = false
+    callbacks.remove(call)?.let { call.unregisterCallback(it) }
+    managedCalls.remove(call)
+    if (managedCalls.isEmpty()) {
       notificationManager()?.cancel(NOTIFICATION_ID)
-    } else updateCallNotification(primaryCall())
+      if (serviceInstance === this) serviceInstance = null
+      mutedState = false
+    } else {
+      managedCalls.lastOrNull()?.let { updateCallNotification(it) }
+    }
+    publishState()
     super.onCallRemoved(call)
   }
 
-  override fun onCallAudioStateChanged(audioState: CallAudioState) {
+  override fun onMuteStateChanged(isMuted: Boolean) {
+    super.onMuteStateChanged(isMuted)
+    mutedState = isMuted
+    publishState()
+  }
+
+  override fun onCallAudioStateChanged(audioState: android.telecom.CallAudioState) {
     super.onCallAudioStateChanged(audioState)
-    muted = audioState.isMuted
-    route = audioState.route
+    speakerState = audioState.route == android.telecom.CallAudioState.ROUTE_SPEAKER
+    bluetoothState = audioState.route == android.telecom.CallAudioState.ROUTE_BLUETOOTH
+    publishState()
   }
 
   override fun onDestroy() {
-    calls.forEach { it.unregisterCallback(callback) }
+    callbacks.forEach { (call, callback) -> call.unregisterCallback(callback) }
+    callbacks.clear()
     if (serviceInstance === this) {
       serviceInstance = null
-      calls.clear()
-      muted = false
+      managedCalls.clear()
+      mutedState = false
     }
     notificationManager()?.cancel(NOTIFICATION_ID)
     super.onDestroy()
   }
 
-  private val callback = object : Call.Callback() {
-    override fun onStateChanged(call: Call, state: Int) { updateCallNotification(call) }
-    override fun onDetailsChanged(call: Call, details: Call.Details) { updateCallNotification(call) }
+  private fun updateCallNotification(call: Call) {
+    val manager = notificationManager() ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      manager.createNotificationChannel(
+        NotificationChannel(CHANNEL_ID, "Ghostline calls", NotificationManager.IMPORTANCE_HIGH).apply {
+          description = "Incoming and ongoing cellular calls"
+          lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+      )
+    }
+    val incoming = call.state == Call.STATE_RINGING
+    val caller = call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller"
+    val launch = Intent(this, GhostlineCallActivity::class.java).apply {
+      flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    }
+    val content = PendingIntent.getActivity(
+      this, 100, launch,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    @Suppress("DEPRECATION")
+    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+    val notification = builder
+      .setSmallIcon(android.R.drawable.sym_action_call)
+      .setContentTitle(if (incoming) "Incoming call" else "Ongoing call")
+      .setContentText(caller)
+      .setCategory(Notification.CATEGORY_CALL)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setPriority(Notification.PRIORITY_MAX)
+      .setOngoing(!incoming)
+      .setAutoCancel(false)
+      .setContentIntent(content)
+      .setFullScreenIntent(content, incoming)
+      .build()
+    try { manager.notify(NOTIFICATION_ID, notification) } catch (_: SecurityException) { }
   }
 
   private fun notificationManager() =
     getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
 
-  private fun updateCallNotification(call: Call?) {
-    if (call == null) return
-    val manager = notificationManager() ?: return
-    val channelId = "ghostline_calls"
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      manager.createNotificationChannel(NotificationChannel(
-        channelId, "Phone calls", NotificationManager.IMPORTANCE_HIGH
-      ).apply {
-        description = "Incoming and ongoing Ghostline cellular calls"
-        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-      })
-    }
-
-    val display = call.details.callerDisplayName?.takeIf { it.isNotBlank() }
-      ?: call.details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
-      ?: "Unknown caller"
-    val person = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      Person.Builder().setName(display).setImportant(true).build()
-    } else null
-
-    val content = pending(ACTION_VIEW, 100)
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      Notification.Builder(this, channelId)
-    } else {
-      @Suppress("DEPRECATION")
-      Notification.Builder(this)
-    }
-    builder.setSmallIcon(android.R.drawable.sym_call_incoming)
-      .setContentTitle(display)
-      .setContentText(if (call.state == Call.STATE_RINGING) "Incoming call" else "Call in progress")
-      .setCategory(Notification.CATEGORY_CALL)
-      .setVisibility(Notification.VISIBILITY_PUBLIC)
-      .setOngoing(call.state != Call.STATE_DISCONNECTED)
-      .setContentIntent(content)
-      .setFullScreenIntent(if (call.state == Call.STATE_RINGING) content else null, call.state == Call.STATE_RINGING)
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && person != null) {
-      if (call.state == Call.STATE_RINGING) {
-        builder.setStyle(Notification.CallStyle.forIncomingCall(
-          person, pending(ACTION_DECLINE, 102), pending(ACTION_ANSWER, 101)
-        ))
-      } else {
-        builder.setStyle(Notification.CallStyle.forOngoingCall(person, pending(ACTION_END, 103)))
-      }
-    }
-    try { manager.notify(NOTIFICATION_ID, builder.build()) } catch (_: SecurityException) { }
-  }
-
-  private fun pending(action: String, requestCode: Int): PendingIntent {
-    val intent = Intent(this, GhostlineCallActivity::class.java).setAction(action)
-    return PendingIntent.getActivity(
-      this, requestCode, intent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-  }
-
   companion object {
-    const val ACTION_VIEW = "com.clockstopper.ghostline.CALL_VIEW"
-    const val ACTION_ANSWER = "com.clockstopper.ghostline.CALL_ANSWER"
-    const val ACTION_DECLINE = "com.clockstopper.ghostline.CALL_DECLINE"
-    const val ACTION_END = "com.clockstopper.ghostline.CALL_END"
-    private const val NOTIFICATION_ID = 4401
-
+    private const val CHANNEL_ID = "ghostline_calls"
+    private const val NOTIFICATION_ID = 7301
     @Volatile private var serviceInstance: GhostlineInCallService? = null
-    private val calls = CopyOnWriteArrayList<Call>()
-    @Volatile private var muted = false
-    @Volatile private var route = CallAudioState.ROUTE_EARPIECE
+    private val managedCalls = CopyOnWriteArrayList<Call>()
+    @Volatile private var mutedState = false
+    @Volatile private var speakerState = false
+    @Volatile private var bluetoothState = false
 
-    private fun primaryCall(): Call? =
-      calls.firstOrNull { it.state != Call.STATE_DISCONNECTED } ?: calls.firstOrNull()
+    @JvmStatic fun primaryCall(): Call? = managedCalls.lastOrNull { it.state != Call.STATE_DISCONNECTED }
 
-    @JvmStatic fun currentCall(): Call? = primaryCall()
+    @JvmStatic
+    fun snapshot(): Map<String, Any> {
+      val call = primaryCall()
+      val routes = serviceInstance?.callAudioState?.supportedRouteMask ?: 0
+      return mapOf(
+        "serviceBound" to (serviceInstance != null),
+        "callCount" to managedCalls.size,
+        "hasLiveCall" to (call != null),
+        "state" to (call?.state ?: Call.STATE_DISCONNECTED),
+        "incoming" to (call?.state == Call.STATE_RINGING),
+        "muted" to mutedState,
+        "speaker" to speakerState,
+        "bluetooth" to bluetoothState,
+        "bluetoothAvailable" to (routes and android.telecom.CallAudioState.ROUTE_BLUETOOTH != 0),
+        "caller" to (call?.details?.callerDisplayName ?: call?.details?.handle?.schemeSpecificPart ?: "")
+      )
+    }
 
-    @JvmStatic fun setMicrophoneMuted(value: Boolean): Boolean {
+    @JvmStatic
+    fun setMicrophoneMuted(muted: Boolean): Boolean {
       val service = serviceInstance ?: return false
-      val call = primaryCall() ?: return false
-      if (call.state == Call.STATE_DISCONNECTED || call.state == Call.STATE_DISCONNECTING) return false
-      return try { service.setMuted(value); muted = value; true } catch (_: Exception) { false }
-    }
-
-    @JvmStatic fun setHeld(value: Boolean): Boolean {
-      val call = primaryCall() ?: return false
-      if (call.details.callCapabilities and Call.Details.CAPABILITY_HOLD == 0) return false
-      return try { if (value) call.hold() else call.unhold(); true } catch (_: Exception) { false }
-    }
-
-    @JvmStatic fun setRoute(name: String): Boolean {
-      val service = serviceInstance ?: return false
-      val target = when (name.lowercase()) {
-        "speaker" -> CallAudioState.ROUTE_SPEAKER
-        "earpiece" -> CallAudioState.ROUTE_EARPIECE
-        "bluetooth" -> CallAudioState.ROUTE_BLUETOOTH
-        "wired" -> CallAudioState.ROUTE_WIRED_HEADSET
-        else -> return false
-      }
-      val audio = service.callAudioState ?: return false
-      if (target and audio.supportedRouteMask == 0) return false
-      return try { service.setAudioRoute(target); route = target; true } catch (_: Exception) { false }
-    }
-
-    @JvmStatic fun playDtmf(digit: String): Boolean {
-      val call = primaryCall() ?: return false
-      if (digit.length != 1 || digit[0] !in "0123456789*#") return false
-      return try { call.playDtmfTone(digit[0]); true } catch (_: Exception) { false }
+      if (primaryCall() == null) return false
+      return try { service.setMuted(muted); mutedState = muted; true } catch (_: SecurityException) { false }
     }
 
     @JvmStatic fun answer(): Boolean {
       val call = primaryCall() ?: return false
       if (call.state != Call.STATE_RINGING) return false
-      return try { call.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY); true } catch (_: Exception) { false }
+      return try { call.answer(VideoProfile.STATE_AUDIO_ONLY); true } catch (_: Exception) { false }
     }
 
     @JvmStatic fun reject(): Boolean {
@@ -178,38 +170,62 @@ class GhostlineInCallService : InCallService() {
 
     @JvmStatic fun disconnect(): Boolean {
       val call = primaryCall() ?: return false
-      if (call.state == Call.STATE_DISCONNECTED) return false
       return try { call.disconnect(); true } catch (_: Exception) { false }
     }
 
-    @JvmStatic fun snapshot(): Map<String, Any?> {
-      val call = primaryCall()
-      val details = call?.details
-      val state = when (call?.state) {
-        Call.STATE_NEW -> "new"
-        Call.STATE_CONNECTING -> "connecting"
-        Call.STATE_DIALING -> "dialing"
-        Call.STATE_RINGING -> "ringing"
-        Call.STATE_ACTIVE -> "active"
-        Call.STATE_HOLDING -> "holding"
-        Call.STATE_DISCONNECTING -> "disconnecting"
-        Call.STATE_DISCONNECTED -> "disconnected"
-        else -> "none"
-      }
-      val capabilities = details?.callCapabilities ?: 0
-      return mapOf(
-        "serviceBound" to (serviceInstance != null),
-        "callCount" to calls.size,
-        "hasLiveCall" to (call != null && call.state != Call.STATE_DISCONNECTED),
-        "state" to state,
-        "displayName" to details?.callerDisplayName,
-        "number" to details?.handle?.schemeSpecificPart,
-        "muted" to muted,
-        "held" to (call?.state == Call.STATE_HOLDING),
-        "canHold" to (capabilities and Call.Details.CAPABILITY_HOLD != 0),
-        "audioRoute" to route,
-        "supportedAudioRoutes" to (serviceInstance?.callAudioState?.supportedRouteMask ?: 0)
-      )
+    @JvmStatic fun toggleHold(): Boolean {
+      val call = primaryCall() ?: return false
+      return try {
+        if (!call.details.can(Call.Details.CAPABILITY_HOLD)) return false
+        if (call.state == Call.STATE_HOLDING) call.unhold() else call.hold()
+        true
+      } catch (_: Exception) { false }
+    }
+
+    @JvmStatic fun setSpeaker(enabled: Boolean): Boolean {
+      val service = serviceInstance ?: return false
+      return try {
+        service.setAudioRoute(if (enabled) android.telecom.CallAudioState.ROUTE_SPEAKER else android.telecom.CallAudioState.ROUTE_EARPIECE)
+        speakerState = enabled
+        true
+      } catch (_: Exception) { false }
+    }
+
+    @JvmStatic fun setBluetooth(enabled: Boolean): Boolean {
+      val service = serviceInstance ?: return false
+      val routes = service.callAudioState?.supportedRouteMask ?: 0
+      if (routes and android.telecom.CallAudioState.ROUTE_BLUETOOTH == 0) return false
+      return try {
+        service.setAudioRoute(if (enabled) android.telecom.CallAudioState.ROUTE_BLUETOOTH else android.telecom.CallAudioState.ROUTE_EARPIECE)
+        bluetoothState = enabled
+        true
+      } catch (_: Exception) { false }
+    }
+
+    @JvmStatic fun playDtmf(digit: Char): Boolean {
+      if (digit !in "0123456789*#") return false
+      val call = primaryCall() ?: return false
+      if (call.state != Call.STATE_ACTIVE) return false
+      return try { call.playDtmfTone(digit); true } catch (_: Exception) { false }
+    }
+
+    @JvmStatic fun stopDtmf(): Boolean {
+      val call = primaryCall() ?: return false
+      return try { call.stopDtmfTone(); true } catch (_: Exception) { false }
+    }
+
+    @JvmStatic
+    fun placeCall(context: Context, number: String): Boolean {
+      val cleaned = number.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+      if (cleaned.isBlank()) return false
+      val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? android.telecom.TelecomManager ?: return false
+      return try { telecom.placeCall(Uri.fromParts("tel", cleaned, null), Bundle()); true }
+      catch (_: Exception) { false }
+    }
+
+    private fun publishState() {
+      val service = serviceInstance ?: return
+      service.sendBroadcast(Intent("com.clockstopper.ghostline.CALL_STATE").setPackage(service.packageName))
     }
   }
 }
