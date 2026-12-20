@@ -1,49 +1,51 @@
 # Ghostline
 
-A private, Android-first cellular dialer prototype with a restrained cyberpunk interface.
+A private Android-first cellular dialer prototype reconstructed from the user's supplied Emergent / Expo source excerpts.
 
-## Project status
+## Current status
 
-**Planning / foundation stage.** This repository is being initialized for Ghostline. It is not yet an installable dialer and does not currently place or transfer real calls.
+**Expo / React Native foundation committed.** This repository now contains a runnable UI prototype, secure local storage for four destination numbers, dialer handoff to Android's phone app, preview screens, and an Android build workflow.
 
-## Product goals
+This is not yet a replacement default dialer. It does not yet own live incoming calls, live in-call controls, or carrier transfers. The active and incoming call screens are explicitly labeled previews.
 
-- Native Android cellular calling, not VoIP.
-- Dial pad, incoming-call UI, active-call controls, recents, and settings.
-- Four owner-configurable transfer destinations; no contact-book requirement for those slots.
-- A hooded-figure transfer control in place of an Add Call button.
-- Matte black and smoked-glass surfaces with burnt-orange and crimson neon accents.
-- Accessible contrast, readable controls, reduced-motion support, and battery-conscious effects.
-- Private test build; no public accounts, ads, or unnecessary analytics.
+## Implemented
 
-## Critical telephony constraint
+- Expo SDK 58 / React Native project structure and Expo Router entry.
+- Dark-first Ghostline styling based on the supplied design guidelines.
+- Numeric keypad and number entry.
+- Open the Android system dialer with the entered number.
+- Four manually configured destination slots stored with Expo SecureStore (Android Keystore-backed).
+- Preview-only active and incoming call screens.
+- Hooded transfer-control visual placeholder and four-slot selection panel.
+- Explicit warning when a transfer is selected: no network transfer is attempted.
+- GitHub Actions Android debug-build workflow.
 
-An Android app cannot guarantee carrier-level call transfer or preservation of the original caller ID by itself. The intended transfer flow depends on Android Telecom capabilities, device/OEM behavior, and carrier/network support for a suitable transfer service (for example, Explicit Call Transfer where available). Conference calling is not equivalent to a true transfer. Ghostline must clearly distinguish a real network transfer from a simulated or unsupported action.
+## Critical telephony status
 
-No transfer feature will be described as working until it has been tested on the target device and carrier with consent from all participants.
+Android's current Telecom API documents Call.transfer(Uri, boolean) and CAPABILITY_TRANSFER beginning at API level 37. A call can only be transferred when the active call exposes the required capability. The app must also implement the default-dialer role and a real InCallService to own incoming and ongoing call UI. Device/OEM and carrier support must be verified; caller-ID behavior must be tested rather than assumed.
 
-## Development approach
+The current project does not yet contain that native service or a verified carrier integration. No call-transfer success is claimed.
 
-1. Verify Android version, device capabilities, default-dialer requirements, and carrier transfer support.
-2. Build a native Kotlin Android shell and visual prototype.
-3. Implement standard dialer flows using Android Telecom APIs and required permissions.
-4. Investigate supported transfer mechanisms; expose the transfer control only when the network/device supports the operation.
-5. Test incoming, outgoing, hold, mute, speaker, keypad, Bluetooth routing, and transfer behavior on-device.
-6. Produce a signed test APK only after build and device tests pass.
+## Build
 
-## Design direction
+The workflow in .github/workflows/android-build.yml installs dependencies, runs Expo prebuild, builds assembleDebug, and uploads the debug APK as a workflow artifact. A successful artifact will only exist after the workflow actually passes.
 
-- Background: matte black / charcoal.
-- Accent: burnt orange `#FF5E00` and `#FF6B1A`.
-- Secondary accent: deep crimson `#D90429`.
-- Controls: circular smoked-glass surfaces with restrained neon rings.
-- Transfer control: supplied hooded-figure artwork when available; do not substitute unrelated stock imagery.
-- Slogan: “WE DO NOT FORGIVE. WE DO NOT FORGET. EXPECT US.”
+For local development:
 
-## Repository structure
+1. Install Node.js 22.13 or newer and Android Studio / Android SDK.
+2. Run npm install.
+3. Run npx expo install --fix.
+4. Run npx expo prebuild --platform android.
+5. Run npx expo run:android.
 
-The Android application and technical notes will live here. Keep secrets, signing keys, credentials, and private phone numbers out of Git. Use placeholders in examples.
+## Source reconstruction note
+
+Only three Emergent files were supplied in the chat: design_guidelines.json, src/utils/storage/index.ts, and app/index.tsx. Their design and architecture have informed this foundation. The complete Emergent project, assets, package manifest, and remaining source files were not available, so this repository is a clean reconstruction rather than a byte-for-byte import.
+
+## Privacy
+
+No sign-up, analytics, ads, backend account, or contacts permission is included. Real phone numbers should never be committed to Git. Destination numbers are stored locally using Android Keystore-backed secure storage.
 
 ## License
 
-No license has been selected yet. Do not assume this repository or its contents are open for reuse until a license is added.
+No license has been selected.

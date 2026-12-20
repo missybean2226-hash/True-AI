@@ -1,0 +1,82 @@
+{
+  "app_name": "Ghostline",
+  "personality": "7 Dark-First Utility DARK",
+  "personality_one_liner": "A private, cyberpunk-inspired utility dialer heavily stylized with smoked glass, neon backlighting, and an uncompromising Anonymous-hacker aesthetic.",
+  "color": {
+    "surface": "#0C0C0E",
+    "onSurface": "#EAEAEB",
+    "surfaceSecondary": "#141417",
+    "onSurfaceSecondary": "#D1D1D6",
+    "surfaceTertiary": "#1F1F23",
+    "onSurfaceTertiary": "#A1A1AA",
+    "surfaceInverse": "#FF5E00",
+    "onSurfaceInverse": "#0C0C0E",
+    "brand": "#FF5E00",
+    "brandPrimary": "#FF6B1A",
+    "onBrandPrimary": "#0C0C0E",
+    "brandSecondary": "#D90429",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#2B120B",
+    "onBrandTertiary": "#FF5E00",
+    "success": "#2E7D32",
+    "onSuccess": "#FFFFFF",
+    "warning": "#F57C00",
+    "onWarning": "#0C0C0E",
+    "error": "#D90429",
+    "onError": "#FFFFFF",
+    "info": "#1F1F23",
+    "onInfo": "#EAEAEB",
+    "border": "#27272A",
+    "borderStrong": "#FF5E00",
+    "divider": "#1F1F23",
+    "muted": "#71717A"
+  },
+  "typography": {
+    "displayFontFamily": "Sedgwick Ave Display",
+    "textFontFamily": "Rajdhani",
+    "scale": { "sm": 12, "base": 14, "lg": 16, "xl": 20, "2xl": 24 }
+  },
+  "spacing": {
+    "rule": "Generous spacing for standard Android dialer keypad grids (approx 6px gaps, consistent touch targets). Avoid cramped layouts.",
+    "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "2xl": 32, "3xl": 48
+  },
+  "radius_tokens": { "sm": 6, "md": 12, "lg": 20, "pill": 999 },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Ionicons",
+  "glassmorphism": {
+    "enabled": true,
+    "dos": [
+      "Use heavy smoked glass effects (high tint opacity, medium blur) over dark backgrounds.",
+      "Apply frosted glass to the round in-call controls and dialer keypad buttons."
+    ],
+    "donts": [
+      "No white backgrounds or bright glass.",
+      "Do not use generic Android blue styling."
+    ]
+  },
+  "platform_libraries": {
+    "glass": { "ios": "expo-glass-effect", "android": "expo-blur", "low_end_android_fallback": "solid surfaceSecondary" },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    { "name": "Dialer Keypad", "purpose": "Primary interface for dialing numbers, featuring smoked-glass buttons with neon-orange rings.", "layout": "Standard 3x4 spaced numeric keypad with deep dark background, thin neon-orange rings, red underglow, and the graffiti slogan." },
+    { "name": "Active Call", "purpose": "In-call screen prioritizing the custom hooded transfer control.", "layout": "Mute, Hold/Resume, Speaker, Keypad, Bluetooth Audio, Hang Up. No Add Call button. Hooded transfer control with red eyes." },
+    { "name": "Transfer Panel", "purpose": "Quick-select destination for call transfers.", "layout": "Four owner-configurable slots without address-book dependency. Show unavailable, confirm, progress, success, and failure states honestly." },
+    { "name": "Incoming Call", "purpose": "Receiving screen.", "layout": "Answer and Decline controls in amber and crimson, avoiding dominant system green." },
+    { "name": "Recents & Settings", "purpose": "Call history and configuration.", "layout": "Dark lists with neon dividers, four editable destinations, and simulation controls." }
+  ],
+  "instructions_to_main_agent": [
+    "Dark-first backgrounds: #0C0C0E or #141417. No white backgrounds.",
+    "Use #FF6B1A for burnt-orange rings and #D90429 for red underglow.",
+    "Use Sedgwick Ave Display only for the slogan and Rajdhani for UI when font files are available.",
+    "The active-call screen must not contain an Add Call button; use the hooded transfer control.",
+    "Incoming-call actions use amber and crimson rather than default Android green.",
+    "Keep a visible simulation warning until live Android Telecom is connected.",
+    "Respect reduced-motion settings and provide static-glow fallback."
+  ]
+}
