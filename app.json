@@ -9,6 +9,7 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
+      "./plugins/withGhostlineTelecom",
       [
         "expo-secure-store",
         {

@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EMPTY_SLOTS, loadTransferSlots, saveTransferSlots, TransferSlot } from "../src/storage/transferSlots";
 import { theme } from "../src/theme";
+import { setNativeMicrophoneMuted } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
 type Screen = Tab | "active" | "incoming";
@@ -99,7 +100,7 @@ export default function GhostlineHome() {
   const [slotDraft, setSlotDraft] = useState("");
   const [transferOpen, setTransferOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
-  const [, setMuted] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [held, setHeld] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
@@ -215,7 +216,15 @@ export default function GhostlineHome() {
         <Text style={styles.callTimer}>00:42</Text>
       </View>
       <View style={styles.callControls}>
-        <NeonButton compact label="MUTE" accessibilityLabel="Toggle microphone mute" onPress={() => setMuted(value => !value)} />
+        <NeonButton compact label="MUTE" accessibilityLabel="Toggle microphone mute" onPress={() => {
+          const next = !muted;
+          const applied = setNativeMicrophoneMuted(next);
+          if (!applied) {
+            Alert.alert("No managed live call", "Ghostline is still in preview mode and does not own a live cellular call. No microphone setting was changed.");
+            return;
+          }
+          setMuted(next);
+        }} />
         <NeonButton compact label={held ? "RESUME" : "HOLD"} onPress={() => setHeld(value => !value)} />
         <NeonButton compact label={speaker ? "EARPIECE" : "SPEAKER"} onPress={() => setSpeaker(value => !value)} />
         <NeonButton compact label="KEYPAD" onPress={() => setKeypadOpen(value => !value)} />

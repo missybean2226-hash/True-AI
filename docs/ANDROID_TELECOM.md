@@ -1,41 +1,39 @@
-# Android Telecom integration findings
+# Android Telecom integration
 
-## Default dialer requirements
+## Implemented native foundation
 
-Android's official InCallService reference states that a default phone app must:
-- Handle Intent.ACTION_DIAL with a dial-pad UI.
-- Implement InCallService.
-- Provide both incoming-call and ongoing-call user interfaces.
-- Request the RoleManager.ROLE_DIALER role.
+- A local Expo Android module named `GhostlineTelecom` is registered through Expo autolinking.
+- The generated Android manifest registers `GhostlineInCallService` with the protected `BIND_INCALL_SERVICE` permission.
+- The service tracks Telecom call objects only while Android has actually bound it.
+- The native mute bridge calls `InCallService.setMuted(boolean)` only when a live Telecom call exists. It returns `false` when Ghostline does not own a live call; it never reports preview state as a successful mute.
+- The JS bridge exposes the default-dialer status and a privacy-minimal call snapshot (no caller phone number).
 
-The current Expo prototype only opens the system dialer with a tel: link. It does not register an InCallService, request the default-dialer role, or manage real calls.
+## Deliberate safety gate — default dialer role is not requested yet
 
-## Transfer API finding
+The service is registered with `IN_CALL_SERVICE_UI=false`. Ghostline does **not** request `RoleManager.ROLE_DIALER` yet, and the app must not be selected as the default phone app until complete incoming and ongoing call screens, answer/decline/hang-up controls, and lifecycle handling are implemented and tested. The existing React Native active/incoming screens remain previews.
 
-Android's current Call API reference documents:
-- Call.transfer(Uri targetNumber, boolean isConfirmationRequired) — transfer a call to a number.
-- Call.transfer(Call toCall) — consultative transfer to another ongoing call.
+This gate prevents the app from claiming to be a complete phone app while it cannot yet reliably present or control every live call.
 
-The associated Call.Details.CAPABILITY_TRANSFER and CAPABILITY_TRANSFER_CONSULTATIVE flags indicate whether the active call supports these operations. The documented methods and capabilities are added at API level 37.
+## Next native work
 
-Implementation rule:
-1. Read the actual device API level.
-2. Read the active call's capability flags.
-3. Enable the hooded transfer action only when the relevant transfer capability is present.
-4. Invoke the native Telecom transfer operation only after explicit user confirmation.
-5. Wait for platform call-state confirmation before reporting success or ending the owner's participation.
-6. On unsupported devices or calls, show unavailable and leave the call untouched.
+1. Implement the native call UI/activity and reliable foreground presentation for incoming and ongoing calls.
+2. Add the Android `ACTION_DIAL` intent filter and user-approved default-dialer role request only after those UI paths are complete.
+3. Connect answer, reject, disconnect, hold, DTMF, speaker/Bluetooth endpoints, and call-state events to the same active-call model.
+4. Keep the mute control visually ordinary; do not display a host label or a persistent mute-status banner.
+5. Verify all call actions on the actual device and carrier before treating them as complete.
 
-A carrier's service configuration and the far-end network still matter. Caller-ID presentation after transfer is not guaranteed by the UI or by simply placing another call. It must be verified with the carrier.
+## Transfer
 
-## Current-device testing
+Android documents `Call.transfer(Uri, boolean)` and the corresponding transfer capabilities beginning at API level 37. The current build targets API 36, so the transfer feature remains disabled. Even on a newer OS, Ghostline must check the live call capability and wait for Telecom confirmation. It must never emulate transfer by placing a second call or disconnect the original call on an unconfirmed operation.
 
-Before native work is considered complete, record the target phone's Android version and API level, manufacturer / model and carrier build, carrier and plan, and whether the call's Telecom details expose transfer capability during a real cellular call.
+## Device test still required
 
-Do not collect or commit private phone numbers in test logs.
+Remote CI cannot make cellular calls. The owner must verify on the target phone: Android version/API level, carrier build and plan, incoming/outgoing call presentation, mute/unmute audibility from a second phone, audio routing, and carrier conference/transfer behavior. Do not store phone numbers or call audio in logs.
 
 ## References
 
 - https://developer.android.com/reference/android/telecom/InCallService
 - https://developer.android.com/reference/android/telecom/Call
 - https://developer.android.com/reference/android/telecom/Call.Details
+- https://docs.expo.dev/modules/get-started/
+- https://docs.expo.dev/modules/module-config/
