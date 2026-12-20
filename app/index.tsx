@@ -217,7 +217,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.callControls}>
         <NeonButton compact label={muted ? "UNMUTE" : "MUTE"} onPress={() => { setMuted(value => !value); setListenMode(false); }} />
-        <NeonButton compact label={listenMode ? "HOST LISTEN: ON" : "HOST LISTEN MODE"} onPress={() => { setListenMode(value => !value); setMuted(value => !value); }} />
+        <NeonButton compact label={listenMode ? "HOST LISTEN: ON" : "HOST LISTEN MODE"} onPress={() => { const next = !listenMode; setListenMode(next); setMuted(next); }} />
         <NeonButton compact label={held ? "RESUME" : "HOLD"} onPress={() => setHeld(value => !value)} />
         <NeonButton compact label={speaker ? "EARPIECE" : "SPEAKER"} onPress={() => setSpeaker(value => !value)} />
         <NeonButton compact label="KEYPAD" onPress={() => setKeypadOpen(value => !value)} />
