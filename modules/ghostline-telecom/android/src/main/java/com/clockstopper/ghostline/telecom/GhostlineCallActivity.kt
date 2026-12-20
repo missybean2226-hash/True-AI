@@ -40,7 +40,15 @@ class GhostlineCallActivity : Activity() {
       setTurnScreenOn(true)
     }
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    keypadVisible = intent?.getBooleanExtra("show_dialpad", false) ?: false
     buildUi()
+    refresh()
+  }
+
+  override fun onNewIntent(intent: android.content.Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    if (intent.getBooleanExtra("show_dialpad", false)) keypadVisible = true
     refresh()
   }
 
