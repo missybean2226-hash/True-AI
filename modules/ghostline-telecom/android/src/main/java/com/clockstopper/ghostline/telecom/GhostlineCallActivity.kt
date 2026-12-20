@@ -13,13 +13,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.graphics.Color
 import android.graphics.Typeface
+import java.util.Locale
 
 class GhostlineCallActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var title: TextView
   private lateinit var number: TextView
   private lateinit var state: TextView
+  private lateinit var timer: TextView
   private lateinit var controls: LinearLayout
+  private var connectedAt = 0L
   private var keypadVisible = false
   private val orange = Color.rgb(255, 94, 0)
   private val crimson = Color.rgb(217, 4, 41)
@@ -57,7 +60,9 @@ class GhostlineCallActivity : Activity() {
     number = text("", 16, Color.LTGRAY, false)
     root.addView(number, matchWrap(0, 8))
     state = text("Connecting", 13, orange, false)
-    root.addView(state, matchWrap(0, 14))
+    root.addView(state, matchWrap(0, 10))
+    timer = text("", 16, orange, true)
+    root.addView(timer, matchWrap(0, 18))
     controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
     root.addView(controls, LinearLayout.LayoutParams(-1, 0, 1f))
     setContentView(root)
@@ -78,6 +83,11 @@ class GhostlineCallActivity : Activity() {
       android.telecom.Call.STATE_DISCONNECTED -> "Call ended"
       else -> "Call update"
     }
+    if (call.state == android.telecom.Call.STATE_ACTIVE && connectedAt == 0L) connectedAt = System.currentTimeMillis()
+    timer.text = if (connectedAt > 0L && call.state == android.telecom.Call.STATE_ACTIVE) {
+      val elapsed = ((System.currentTimeMillis() - connectedAt) / 1000L).coerceAtLeast(0)
+      String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)
+    } else ""
     renderControls(incoming, call.state == android.telecom.Call.STATE_ACTIVE || call.state == android.telecom.Call.STATE_HOLDING)
   }
 
