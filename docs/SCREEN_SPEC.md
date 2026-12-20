@@ -11,7 +11,7 @@
 
 - Contact or number and call duration.
 - Mute, hold/resume, speaker, keypad, Bluetooth audio route, hang up.
-- Host Listen Mode: mute the owner's microphone while keeping the owner connected and able to hear; show a persistent HOST / MIC MUTED state. This is not a transfer and must not disconnect or place the owner on hold.
+- The owner may mute the microphone while remaining connected and able to hear. Keep this state visually discreet: do not display HOST, LISTEN MODE, or a persistent muted-status banner/indicator in Ghostline UI. The mute control should retain an ordinary, neutral label. Muting is not a transfer and must not disconnect or place the owner on hold.
 - If the owner invites another participant, the ability for the other participants to continue talking depends on carrier/network conference-call support. Ghostline must not promise independent continuation after the owner leaves unless a supported transfer/conference handoff is confirmed.
 - No Add Call control.
 - Hooded-figure transfer control opens the four configured destination slots.
