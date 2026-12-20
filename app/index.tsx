@@ -142,6 +142,10 @@ export default function GhostlineHome() {
   };
 
   const confirmTransfer = () => {
+    if (selectedSlot === null || !slots[selectedSlot]?.number) {
+      Alert.alert("Choose a destination", "Select one of the configured phone-number slots first.");
+      return;
+    }
     setTransferOpen(false);
     setSelectedSlot(null);
     Alert.alert(
@@ -341,7 +345,7 @@ export default function GhostlineHome() {
             <Text style={styles.modalTitle}>SELECT DESTINATION</Text>
             <Text style={styles.helperText}>Transfer is disabled until native Telecom reports support for this call.</Text>
             {slots.map((slot, index) => (
-              <Pressable key={index} onPress={() => setSelectedSlot(index)} style={[styles.slotCard, selectedSlot === index && styles.slotSelected, !slot.number && styles.slotDisabled]}>
+              <Pressable key={index} onPress={() => slot.number && setSelectedSlot(index)} style={[styles.slotCard, selectedSlot === index && styles.slotSelected, !slot.number && styles.slotDisabled]}>
                 <View style={styles.slotIndex}><Text style={styles.slotIndexText}>0{index + 1}</Text></View>
                 <View style={styles.slotInfo}>
                   <Text style={styles.slotLabel}>{slot.label}</Text>
