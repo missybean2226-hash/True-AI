@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Ghostline",
+    "slug": "ghostline",
+    "scheme": "ghostline",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ]
+    ],
+    "android": {
+      "package": "com.clockstopper.ghostline",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "pan"
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
