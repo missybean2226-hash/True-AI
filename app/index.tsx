@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  PermissionsAndroid,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -15,7 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EMPTY_SLOTS, loadTransferSlots, saveTransferSlots, TransferSlot } from "../src/storage/transferSlots";
 import { theme } from "../src/theme";
-import { setNativeMicrophoneMuted } from "../modules/ghostline-telecom/src";
+import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer, setNativeMicrophoneMuted } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
 type Screen = Tab | "active" | "incoming";
@@ -104,9 +105,23 @@ export default function GhostlineHome() {
   const [held, setHeld] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(false);
+  const [isDefaultDialer, setIsDefaultDialer] = useState(isGhostlineDefaultDialer());
 
   useEffect(() => {
     loadTransferSlots().then(setSlots);
+    const refreshRole = () => setIsDefaultDialer(isGhostlineDefaultDialer());
+    const subscription = Linking.addEventListener("url", event => {
+      const incoming = event.url.startsWith("tel:") ? decodeURIComponent(event.url.slice(4)) : "";
+      if (incoming) { setNumber(incoming); setScreen("dialer"); }
+    });
+    Linking.getInitialURL().then(url => {
+      const incoming = url?.startsWith("tel:") ? decodeURIComponent(url.slice(4)) : "";
+      if (incoming) setNumber(incoming);
+    });
+    const appState = require("react-native").AppState.addEventListener("change", state => {
+      if (state === "active") refreshRole();
+    });
+    return () => { subscription.remove(); appState.remove(); };
   }, []);
 
   const activeTab: Tab = screen === "active" || screen === "incoming" ? "dialer" : screen;
