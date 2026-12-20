@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android installable build
 
 on:
   push:
@@ -43,16 +43,39 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --clean
 
-      - name: Build debug APK
+      # Debug variants intentionally load JavaScript from Metro. A release
+      # variant embeds index.android.bundle and runs without a development PC.
+      - name: Build standalone release APK
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload debug APK
+      - name: Sign standalone APK with CI debug key
+        working-directory: android
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -keystore "$HOME/.android/debug.keystore" \
+            -dname "CN=Android Debug,O=Android,C=US"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -v 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            app/build/outputs/apk/release/ghostline-aligned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out app/build/outputs/apk/release/ghostline.apk \
+            app/build/outputs/apk/release/ghostline-aligned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify \
+            app/build/outputs/apk/release/ghostline.apk
+
+      - name: Upload standalone APK
         uses: actions/upload-artifact@v4
         with:
-          name: ghostline-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ghostline-installable-apk
+          path: android/app/build/outputs/apk/release/ghostline.apk
           if-no-files-found: error
           retention-days: 14
