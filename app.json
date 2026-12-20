@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Ghostline",
+    "name": "Ghostline Test",
     "slug": "ghostline",
-    "scheme": "ghostline",
-    "version": "0.1.0",
+    "scheme": "ghostline-test",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
@@ -19,8 +19,8 @@
       ]
     ],
     "android": {
-      "package": "com.clockstopper.ghostline",
-      "versionCode": 1,
+      "package": "com.clockstopper.ghostline.test",
+      "versionCode": 2,
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
