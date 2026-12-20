@@ -22,7 +22,10 @@ function withGhostlineTelecom(config) {
       };
       application.service.push(service);
     }
-    service["meta-data"] = [{ $: { "android:name": "android.telecom.IN_CALL_SERVICE_UI", "android:value": "true" } }];
+    service["meta-data"] = [
+      { $: { "android:name": "android.telecom.IN_CALL_SERVICE_UI", "android:value": "true" } },
+      { $: { "android:name": "android.telecom.IN_CALL_SERVICE_CAR_MODE_UI", "android:value": "false" } }
+    ];
     application.activity = application.activity || [];
     if (!application.activity.some(item => item.$?.["android:name"] === ACTIVITY_NAME)) {
       application.activity.push({
@@ -34,8 +37,21 @@ function withGhostlineTelecom(config) {
     const main = application.activity.find(item => item.$?.["android:name"]?.includes("MainActivity"));
     if (!main) throw new Error("GhostlineTelecom: Expo MainActivity was not found.");
     main["intent-filter"] = main["intent-filter"] || [];
-    const hasDial = main["intent-filter"].some(filter => filter.action?.some(action => action.$?.["android:name"] === "android.intent.action.DIAL"));
-    if (!hasDial) main["intent-filter"].push({
+    const hasDialWithoutData = main["intent-filter"].some(filter =>
+      filter.action?.some(action => action.$?.["android:name"] === "android.intent.action.DIAL") &&
+      filter.category?.some(category => category.$?.["android:name"] === "android.intent.category.DEFAULT") &&
+      !filter.data?.length
+    );
+    if (!hasDialWithoutData) main["intent-filter"].push({
+      action: [{ $: { "android:name": "android.intent.action.DIAL" } }],
+      category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }]
+    });
+    const hasTelDial = main["intent-filter"].some(filter =>
+      filter.action?.some(action => action.$?.["android:name"] === "android.intent.action.DIAL") &&
+      filter.category?.some(category => category.$?.["android:name"] === "android.intent.category.DEFAULT") &&
+      filter.data?.some(data => data.$?.["android:scheme"] === "tel")
+    );
+    if (!hasTelDial) main["intent-filter"].push({
       action: [{ $: { "android:name": "android.intent.action.DIAL" } }],
       category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
       data: [{ $: { "android:scheme": "tel" } }]
