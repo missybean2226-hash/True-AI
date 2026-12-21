@@ -197,7 +197,7 @@ class GhostlineInCallService : InCallService() {
       val call = primaryCall() ?: return false
       if (call.state != Call.STATE_ACTIVE) return false
       return try {
-        call.transfer(Uri.fromParts("tel", cleaned, null), true)
+        call.transfer(Uri.fromParts("tel", cleaned, null), false)
         true
       } catch (_: Exception) { false }
     }
