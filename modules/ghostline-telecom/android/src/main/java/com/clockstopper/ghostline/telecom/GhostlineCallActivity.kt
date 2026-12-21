@@ -34,6 +34,9 @@ class GhostlineCallActivity : Activity() {
   private var connectedAt = 0L
   private var keypadVisible = false
   private var transferVisible = false
+  private var transferPending = false
+  private var transferReleaseShown = false
+  private var transferDestination = ""
   private val orange = Color.rgb(255, 94, 0)
   private val ember = Color.rgb(255, 116, 28)
   private val crimson = Color.rgb(217, 4, 41)
@@ -105,10 +108,26 @@ class GhostlineCallActivity : Activity() {
 
   private fun refresh() {
     val call = GhostlineInCallService.primaryCall()
-    if (call == null) { finish(); return }
+    if (call == null) {
+      if (transferPending) {
+        if (!transferReleaseShown) {
+          transferReleaseShown = true
+          renderTransferStatus(true)
+          handler.postDelayed({ if (!isFinishing) finish() }, 3200)
+        }
+        return
+      }
+      finish(); return
+    }
     val incoming = call.state == Call.STATE_RINGING
-    number.text = call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller"
-    title.text = if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
+    number.text = if (transferPending) "CALL HANDOFF" else (call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller")
+    title.text = if (transferPending) "TRANSFER IN PROGRESS" else if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
+    if (transferPending) {
+      state.text = "TRANSFER REQUEST SENT"
+      timer.text = ""
+      renderTransferStatus(false)
+      return
+    }
     state.text = when (call.state) {
       Call.STATE_RINGING -> "INCOMING"
       Call.STATE_DIALING -> "CALLING…"
@@ -128,6 +147,7 @@ class GhostlineCallActivity : Activity() {
 
   private fun renderControls(incoming: Boolean, connected: Boolean) {
     controls.removeAllViews()
+    if (transferPending) { renderTransferStatus(false); return }
     if (transferVisible && connected && !incoming) { renderTransferPicker(); return }
     if (keypadVisible && connected && !incoming) { renderKeypad(); return }
     if (incoming) {
@@ -183,14 +203,33 @@ class GhostlineCallActivity : Activity() {
         if (destination.isBlank()) Toast.makeText(this, "Add this number in Ghostline Settings.", Toast.LENGTH_LONG).show()
         else {
           val accepted = GhostlineInCallService.transfer(destination)
-          Toast.makeText(this, if (accepted) "Transfer request sent. Carrier completion is not confirmed." else "Transfer request was not accepted.", Toast.LENGTH_LONG).show()
-          transferVisible = false
-          refresh()
+          if (accepted) {
+            transferPending = true
+            transferDestination = destination
+            transferVisible = false
+            refresh()
+          } else {
+            Toast.makeText(this, "Transfer request was not accepted. Your original call remains connected.", Toast.LENGTH_LONG).show()
+          }
         }
       }
       controls.addView(card, LinearLayout.LayoutParams(-1, dp(68)).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
     }
     addActionRow(button("CANCEL", orange) { transferVisible = false; refresh() })
+  }
+
+  private fun renderTransferStatus(networkReleased: Boolean) {
+    controls.removeAllViews()
+    controls.addView(text(if (networkReleased) "HANDOFF RELEASED" else "TRANSFER REQUEST SENT", 22, ember, true), matchWrap(8, 8))
+    controls.addView(text(if (networkReleased)
+      "The phone network released the original call from Ghostline. Destination connection is not independently confirmed."
+      else "Ghostline has sent a blind-transfer request to the selected destination. The original caller is hidden from this screen while the network processes the handoff.",
+      13, Color.WHITE, false), matchWrap(4, 16))
+    controls.addView(text("DESTINATION", 10, Color.LTGRAY, true), matchWrap(0, 3))
+    controls.addView(text(transferDestination, 17, ember, true), matchWrap(0, 10))
+    if (!networkReleased) {
+      controls.addView(text("WAITING FOR NETWORK RELEASE", 10, Color.LTGRAY, true), matchWrap(0, 8))
+    }
   }
 
   private fun renderKeypad() {
