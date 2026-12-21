@@ -33,6 +33,7 @@ class GhostlineCallActivity : Activity() {
   private lateinit var controls: LinearLayout
   private var connectedAt = 0L
   private var keypadVisible = false
+  private var transferVisible = false
   private val orange = Color.rgb(255, 94, 0)
   private val ember = Color.rgb(255, 116, 28)
   private val crimson = Color.rgb(217, 4, 41)
@@ -127,6 +128,7 @@ class GhostlineCallActivity : Activity() {
 
   private fun renderControls(incoming: Boolean, connected: Boolean) {
     controls.removeAllViews()
+    if (transferVisible && connected && !incoming) { renderTransferPicker(); return }
     if (keypadVisible && connected && !incoming) { renderKeypad(); return }
     if (incoming) {
       addActionRow(button("DECLINE", crimson, true) { GhostlineInCallService.reject(); finish() },
@@ -158,35 +160,37 @@ class GhostlineCallActivity : Activity() {
     val canTransfer = Build.VERSION.SDK_INT >= 34 && GhostlineInCallService.primaryCall()?.state == Call.STATE_ACTIVE
     addActionRow(
       button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
-        if (canTransfer) promptTransfer() else Toast.makeText(this,
+        if (canTransfer) { transferVisible = true; renderTransferPicker() } else Toast.makeText(this,
           "This call or carrier does not expose Android call-transfer support. No transfer was attempted.", Toast.LENGTH_LONG).show()
       },
       button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
   }
 
-  private fun promptTransfer() {
-    val input = EditText(this).apply {
-      hint = "Destination phone number"
-      setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-      inputType = InputType.TYPE_CLASS_PHONE
-      setSingleLine(true)
-    }
-    AlertDialog.Builder(this)
-      .setTitle("TRANSFER CALL")
-      .setMessage("Enter the number to transfer this live call to. Your carrier must accept the transfer.")
-      .setView(input)
-      .setNegativeButton("CANCEL", null)
-      .setPositiveButton("TRANSFER") { _, _ ->
-        val destination = input.text.toString().trim().filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
-        if (destination.isBlank()) {
-          Toast.makeText(this, "Enter a valid destination number.", Toast.LENGTH_LONG).show()
-        } else {
-          val success = GhostlineInCallService.transfer(destination)
-          Toast.makeText(this, if (success) "Transfer request sent to Android Telecom." else
-            "Transfer was not accepted. Your call remains connected.", Toast.LENGTH_LONG).show()
+  private fun renderTransferPicker() {
+    controls.removeAllViews()
+    controls.addView(text("TRANSFER CALL", 23, ember, true), matchWrap(8, 4))
+    controls.addView(text("SELECT A DESTINATION", 11, Color.WHITE, true), matchWrap(0, 14))
+    val raw = getSharedPreferences("ghostline_native", MODE_PRIVATE).getString("transfer_slots", "[]") ?: "[]"
+    val slots = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
+    val names = arrayOf("ALPHA", "BRAVO", "CHARLIE", "DELTA")
+    for (index in 0..3) {
+      val item = slots.optJSONObject(index)
+      val label = item?.optString("label")?.takeIf { it.isNotBlank() } ?: names[index]
+      val destination = item?.optString("number")?.trim().orEmpty()
+      val display = if (destination.isBlank()) "NOT CONFIGURED" else destination
+      val actionLabel = if (destination.isBlank()) "EMPTY" else "TRANSFER"
+      val card = button(label + "\n" + display + "\n" + actionLabel, orange) {
+        if (destination.isBlank()) Toast.makeText(this, "Add this number in Ghostline Settings.", Toast.LENGTH_LONG).show()
+        else {
+          val accepted = GhostlineInCallService.transfer(destination)
+          Toast.makeText(this, if (accepted) "Transfer request sent. Carrier completion is not confirmed." else "Transfer request was not accepted.", Toast.LENGTH_LONG).show()
+          transferVisible = false
           refresh()
         }
-      }.show()
+      }
+      controls.addView(card, LinearLayout.LayoutParams(-1, dp(68)).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+    }
+    addActionRow(button("CANCEL", orange) { transferVisible = false; refresh() })
   }
 
   private fun renderKeypad() {
