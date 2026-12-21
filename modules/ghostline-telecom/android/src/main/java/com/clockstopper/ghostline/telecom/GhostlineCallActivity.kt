@@ -247,12 +247,13 @@ class GhostlineCallActivity : Activity() {
     val raw = getSharedPreferences("ghostline_native", MODE_PRIVATE).getString("transfer_slots", "[]") ?: "[]"
     val slots = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
     val names = arrayOf("ALPHA", "BRAVO", "CHARLIE", "DELTA")
+    val grid = GridLayout(this).apply { columnCount = 2 }
     for (index in 0..3) {
       val item = slots.optJSONObject(index)
       val label = item?.optString("label")?.takeIf { it.isNotBlank() } ?: names[index]
       val destination = item?.optString("number")?.trim().orEmpty()
       val display = if (destination.isBlank()) "NOT CONFIGURED" else destination
-      val actionLabel = if (destination.isBlank()) "EMPTY" else "TRANSFER"
+      val actionLabel = if (destination.isBlank()) "EMPTY" else "SELECT"
       val card = button(label + "\n" + display + "\n" + actionLabel, orange) {
         if (destination.isBlank()) Toast.makeText(this, "Add this number in Ghostline Settings.", Toast.LENGTH_LONG).show()
         else {
@@ -275,8 +276,12 @@ class GhostlineCallActivity : Activity() {
             .show()
         }
       }
-      controls.addView(card, LinearLayout.LayoutParams(-1, dp(68)).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+      grid.addView(card, GridLayout.LayoutParams().apply {
+        width = dp(126); height = dp(126)
+        setMargins(dp(5), dp(5), dp(5), dp(5))
+      })
     }
+    controls.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
     addActionRow(button("CANCEL", orange) { transferVisible = false; refresh() })
   }
 
@@ -324,8 +329,8 @@ class GhostlineCallActivity : Activity() {
 
   private fun addActionRow(vararg views: View) {
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
-      setMargins(dp(5), dp(5), dp(5), dp(5))
+    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(dp(88), dp(88)).apply {
+      setMargins(dp(4), dp(4), dp(4), dp(4))
     }) }
     controls.addView(row, LinearLayout.LayoutParams(-1, -2))
   }
@@ -336,13 +341,13 @@ class GhostlineCallActivity : Activity() {
       typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
       setTextColor(Color.WHITE)
       background = android.graphics.drawable.GradientDrawable().apply {
-        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-        cornerRadius = dp(28).toFloat()
+        shape = android.graphics.drawable.GradientDrawable.OVAL
         setColor(if (danger) Color.argb(232, 62, 7, 19) else Color.argb(220, 25, 15, 17))
         setStroke(dp(1), if (danger) crimson else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
       }
       setPadding(dp(10), dp(8), dp(10), dp(8))
       minHeight = dp(58)
+      if (label == "ANSWER") setTextColor(Color.rgb(118, 255, 168))
       elevation = dp(9).toFloat(); isAllCaps = true
       setOnClickListener { action() }
     }
