@@ -182,6 +182,18 @@ class GhostlineInCallService : InCallService() {
       return try { call.disconnect(); true } catch (_: Exception) { false }
     }
 
+    @JvmStatic fun transfer(destination: String): Boolean {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+      val cleaned = destination.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+      if (cleaned.isBlank()) return false
+      val call = primaryCall() ?: return false
+      if (call.state != Call.STATE_ACTIVE || !call.details.can(Call.Details.CAPABILITY_TRANSFER)) return false
+      return try {
+        call.transfer(Uri.fromParts("tel", cleaned, null), true)
+        true
+      } catch (_: Exception) { false }
+    }
+
     @JvmStatic fun toggleHold(): Boolean {
       val call = primaryCall() ?: return false
       return try {
