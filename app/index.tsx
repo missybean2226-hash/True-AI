@@ -1,25 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
-  PermissionsAndroid,
-  KeyboardAvoidingView,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View
+  Alert, PermissionsAndroid, KeyboardAvoidingView, Linking, Modal, Platform,
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View, AppState
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EMPTY_SLOTS, loadTransferSlots, saveTransferSlots, TransferSlot } from "../src/storage/transferSlots";
 import { theme } from "../src/theme";
-import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer, setNativeMicrophoneMuted } from "../modules/ghostline-telecom/src";
+import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
-
 const KEYS = [
   ["1", ""], ["2", "ABC"], ["3", "DEF"],
   ["4", "GHI"], ["5", "JKL"], ["6", "MNO"],
@@ -27,69 +16,47 @@ const KEYS = [
   ["*", ""], ["0", "+"], ["#", ""]
 ];
 
-function NeonButton({ label, onPress, danger = false, compact = false, accessibilityLabel }: {
-  label: string;
-  onPress: () => void;
-  danger?: boolean;
-  compact?: boolean;
-  accessibilityLabel?: string;
+function NeonButton({ label, onPress, danger = false, compact = false }: {
+  label: string; onPress: () => void; danger?: boolean; compact?: boolean;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.neonButton,
-        compact && styles.neonButtonCompact,
-        danger && styles.neonButtonDanger,
-        pressed && styles.pressed
-      ]}
-    >
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [styles.neonButton, compact && styles.neonButtonCompact, danger && styles.neonButtonDanger, pressed && styles.pressed]}>
       <Text style={[styles.neonButtonText, danger && { color: theme.text }]}>{label}</Text>
     </Pressable>
   );
 }
 
 function Header({ subtitle }: { subtitle: string }) {
-  return (
-    <View style={styles.header}>
-      <View>
-        <Text style={styles.brand}>GHOSTLINE</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
-      </View>
-      <View style={styles.statusDot} />
-    </View>
-  );
+  return <View style={styles.header}>
+    <View><Text style={styles.brand}>GHOSTLINE</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+    <View style={styles.statusDot} />
+  </View>;
 }
 
 export default function GhostlineHome() {
-
+  const [tab, setTab] = useState<Tab>("dialer");
   const [number, setNumber] = useState("");
   const [slots, setSlots] = useState<TransferSlot[]>(EMPTY_SLOTS);
   const [slotModal, setSlotModal] = useState<number | null>(null);
   const [slotDraft, setSlotDraft] = useState("");
   const [isDefaultDialer, setIsDefaultDialer] = useState(isGhostlineDefaultDialer());
+  const digits = useMemo(() => number.replace(/[^0-9+*#]/g, ""), [number]);
 
   useEffect(() => {
     loadTransferSlots().then(setSlots);
     const refreshRole = () => setIsDefaultDialer(isGhostlineDefaultDialer());
     const subscription = Linking.addEventListener("url", event => {
       const incoming = event.url.startsWith("tel:") ? decodeURIComponent(event.url.slice(4)) : "";
-      if (incoming) { setNumber(incoming); setScreen("dialer"); }
+      if (incoming) { setNumber(incoming); setTab("dialer"); }
     });
     Linking.getInitialURL().then(url => {
       const incoming = url?.startsWith("tel:") ? decodeURIComponent(url.slice(4)) : "";
       if (incoming) setNumber(incoming);
     });
-    const appState = require("react-native").AppState.addEventListener("change", (state: import("react-native").AppStateStatus) => {
-      if (state === "active") refreshRole();
-    });
+    const appState = AppState.addEventListener("change", state => { if (state === "active") refreshRole(); });
     return () => { subscription.remove(); appState.remove(); };
   }, []);
-
-  const activeTab: Tab = screen;
-  const digits = useMemo(() => number.replace(/[^0-9+*#]/g, ""), [number]);
 
   const updateSlots = async (next: TransferSlot[]) => {
     setSlots(next);
@@ -110,10 +77,7 @@ export default function GhostlineHome() {
   };
 
   const startSystemDial = async () => {
-    if (!digits) {
-      Alert.alert("Enter a number", "Type a phone number first.");
-      return;
-    }
+    if (!digits) { Alert.alert("Enter a number", "Type a phone number first."); return; }
     try {
       if (isGhostlineDefaultDialer()) {
         const permission = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CALL_PHONE);
@@ -133,57 +97,42 @@ export default function GhostlineHome() {
   const renderDialer = () => (
     <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header subtitle="PRIVATE CELLULAR INTERFACE" />
-
       <View style={styles.sloganWrap}>
         <Text style={styles.slogan}>WE DO NOT FORGIVE.</Text>
         <Text style={styles.slogan}>WE DO NOT FORGET.</Text>
         <Text style={styles.sloganAccent}>EXPECT US.</Text>
       </View>
       <View style={styles.numberPanel}>
-        <TextInput
-          accessibilityLabel="Phone number"
-          value={number}
-          onChangeText={setNumber}
-          placeholder="ENTER NUMBER"
-          placeholderTextColor={theme.muted}
-          keyboardType="phone-pad"
-          style={styles.numberInput}
-          selectionColor={theme.orange}
-          returnKeyType="done"
-        />
-        <Pressable accessibilityRole="button" accessibilityLabel="Delete last digit" onPress={() => setNumber(value => value.slice(0, -1))} style={styles.deleteButton}>
+        <TextInput accessibilityLabel="Phone number" value={number} onChangeText={setNumber}
+          placeholder="ENTER NUMBER" placeholderTextColor={theme.muted} keyboardType="phone-pad"
+          style={styles.numberInput} selectionColor={theme.orange} returnKeyType="done" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete last digit"
+          onPress={() => setNumber(value => value.slice(0, -1))} style={styles.deleteButton}>
           <Text style={styles.deleteText}>⌫</Text>
         </Pressable>
       </View>
       <View style={styles.keypad}>
         {KEYS.map(([key, letters]) => (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityLabel={"Dial " + key}
-            onPress={() => setNumber(value => value + key)}
-            style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
-          >
-            <Text style={styles.keyText}>{key}</Text>
-            <Text style={styles.keyLetters}>{letters}</Text>
+          <Pressable key={key} accessibilityRole="button" accessibilityLabel={"Dial " + key}
+            onPress={() => setNumber(value => value + key)} style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
+            <Text style={styles.keyText}>{key}</Text><Text style={styles.keyLetters}>{letters}</Text>
           </Pressable>
         ))}
       </View>
       <View style={styles.callActions}>
-        <NeonButton label="OPEN PHONE DIALER" onPress={startSystemDial} />
-        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Opens the current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
+        <NeonButton label="CALL" onPress={startSystemDial} />
+        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Calls open your current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
       </View>
     </ScrollView>
   );
 
-
+  const renderRecents = () => (
     <View style={styles.screenPad}>
       <Header subtitle="RECENT ACTIVITY" />
-
       <View style={styles.emptyState}>
         <Text style={styles.emptyMark}>◌</Text>
         <Text style={styles.emptyTitle}>NO RECENT CALLS</Text>
-        <Text style={styles.helperText}>Your recent calls will appear here when call-log access is enabled.</Text>
+        <Text style={styles.helperText}>Call history integration is not available yet.</Text>
       </View>
     </View>
   );
@@ -191,32 +140,28 @@ export default function GhostlineHome() {
   const renderSettings = () => (
     <ScrollView contentContainerStyle={styles.scrollContent}>
       <Header subtitle="PRIVATE CONFIGURATION" />
-
       <Text style={styles.sectionTitle}>TRANSFER DESTINATIONS</Text>
-      <Text style={styles.helperText}>Four private slots. Numbers are stored in Android Keystore-backed secure storage. No contacts permission is requested.</Text>
+      <Text style={styles.helperText}>Save up to four destination numbers on this device.</Text>
       {slots.map((slot, index) => (
         <Pressable key={index} onPress={() => openSlotEditor(index)} style={styles.slotCard}>
           <View style={styles.slotIndex}><Text style={styles.slotIndexText}>0{index + 1}</Text></View>
-          <View style={styles.slotInfo}>
-            <Text style={styles.slotLabel}>{slot.label}</Text>
-            <Text style={styles.slotNumber}>{slot.number || "TAP TO ADD NUMBER"}</Text>
-          </View>
+          <View style={styles.slotInfo}><Text style={styles.slotLabel}>{slot.label}</Text><Text style={styles.slotNumber}>{slot.number || "TAP TO ADD NUMBER"}</Text></View>
           <Text style={styles.editMark}>EDIT</Text>
         </Pressable>
       ))}
       <Text style={styles.sectionTitle}>PHONE APP</Text>
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>{isDefaultDialer ? "GHOSTLINE IS DEFAULT" : "DEFAULT PHONE APP NOT SET"}</Text>
-        <Text style={styles.aboutText}>Android must approve Ghostline as the default phone app before it can receive and present real cellular calls. Incoming and ongoing call screens are provided by the native Android Telecom interface.</Text>
+        <Text style={styles.aboutText}>Android must approve Ghostline as the default phone app before it can receive and present real cellular calls.</Text>
         {!isDefaultDialer && <View style={{ marginTop: 12 }}><NeonButton label="SET AS DEFAULT PHONE APP" onPress={() => {
           const launched = requestGhostlineDefaultDialer();
           if (!launched) Alert.alert("Unavailable", "Android could not open the default phone app request on this device.");
-          else Alert.alert("Confirm in Android", "Choose Ghostline in the Android system prompt. You can change the default phone app in Android Settings at any time.");
+          else Alert.alert("Confirm in Android", "Choose Ghostline in the Android system prompt.");
         }} /></View>}
       </View>
       <View style={styles.aboutCard}>
-        <Text style={styles.aboutTitle}>TELECOM STATUS</Text>
-        <Text style={styles.aboutText}>Android Telecom handles incoming and ongoing calls while Ghostline is the default phone app. Transfer controls will appear here only after native call-transfer support is implemented and verified.</Text>
+        <Text style={styles.aboutTitle}>CALL TRANSFER</Text>
+        <Text style={styles.aboutText}>Saved destinations are ready. Live call transfer still requires native Android Telecom and carrier support; it is not yet enabled.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
@@ -226,46 +171,34 @@ export default function GhostlineHome() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.flex}>
-          {screen === "dialer" && renderDialer()}
-          {screen === "recents" && renderRecents()}
-          {screen === "settings" && renderSettings()}
-          {(screen === "dialer" || screen === "recents" || screen === "settings") && (
-            <View style={styles.tabBar}>
-              {(["dialer", "recents", "settings"] as Tab[]).map(tab => (
-                <Pressable key={tab} onPress={() => setScreen(tab)} style={styles.tabItem} accessibilityRole="button" accessibilityState={{ selected: activeTab === tab }}>
-                  <Text style={[styles.tabIcon, activeTab === tab && styles.tabActive]}>{tab === "dialer" ? "⌗" : tab === "recents" ? "◷" : "⚙"}</Text>
-                  <Text style={[styles.tabText, activeTab === tab && styles.tabActive]}>{tab.toUpperCase()}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-
-      <Modal visible={slotModal !== null} transparent animationType="fade" onRequestClose={() => setSlotModal(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>EDIT DESTINATION {slotModal === null ? "" : "0" + (slotModal + 1)}</Text>
-            <Text style={styles.helperText}>Enter a phone number. It stays on this device.</Text>
-            <TextInput
-              value={slotDraft}
-              onChangeText={setSlotDraft}
-              placeholder="+1 555 010 0000"
-              placeholderTextColor={theme.muted}
-              keyboardType="phone-pad"
-              style={styles.modalInput}
-              selectionColor={theme.orange}
-              autoFocus
-            />
-            <View style={styles.modalActions}>
-              <NeonButton compact label="CANCEL" onPress={() => setSlotModal(null)} />
-              <NeonButton compact label="SAVE" onPress={commitSlot} />
-            </View>
-            {slotDraft.length > 0 && <NeonButton compact danger label="CLEAR SLOT" onPress={() => setSlotDraft("")} />}
+          {tab === "dialer" && renderDialer()}
+          {tab === "recents" && renderRecents()}
+          {tab === "settings" && renderSettings()}
+          <View style={styles.tabBar}>
+            {(["dialer", "recents", "settings"] as Tab[]).map(item => (
+              <Pressable key={item} onPress={() => setTab(item)} style={styles.tabItem}
+                accessibilityRole="button" accessibilityState={{ selected: tab === item }}>
+                <Text style={[styles.tabIcon, tab === item && styles.tabActive]}>{item === "dialer" ? "⌗" : item === "recents" ? "◷" : "⚙"}</Text>
+                <Text style={[styles.tabText, tab === item && styles.tabActive]}>{item.toUpperCase()}</Text>
+              </Pressable>
+            ))}
           </View>
         </View>
+      </KeyboardAvoidingView>
+      <Modal visible={slotModal !== null} transparent animationType="fade" onRequestClose={() => setSlotModal(null)}>
+        <View style={styles.modalBackdrop}><View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>EDIT DESTINATION {slotModal === null ? "" : "0" + (slotModal + 1)}</Text>
+          <Text style={styles.helperText}>Enter a phone number. It stays on this device.</Text>
+          <TextInput value={slotDraft} onChangeText={setSlotDraft} placeholder="+1 555 010 0000"
+            placeholderTextColor={theme.muted} keyboardType="phone-pad" style={styles.modalInput}
+            selectionColor={theme.orange} autoFocus />
+          <View style={styles.modalActions}>
+            <NeonButton compact label="CANCEL" onPress={() => setSlotModal(null)} />
+            <NeonButton compact label="SAVE" onPress={commitSlot} />
+          </View>
+          {slotDraft.length > 0 && <NeonButton compact danger label="CLEAR SLOT" onPress={() => setSlotDraft("")} />}
+        </View></View>
       </Modal>
-
     </SafeAreaView>
   );
 }
@@ -279,8 +212,6 @@ const styles = StyleSheet.create({
   brand: { color: theme.orangeBright, fontSize: 28, fontWeight: "900", letterSpacing: 5 },
   subtitle: { color: theme.textSecondary, fontSize: 10, letterSpacing: 2, marginTop: 2 },
   statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.orange, shadowColor: theme.orange, shadowOpacity: 0.9, shadowRadius: 8 },
-  simulationBanner: { borderWidth: 1, borderColor: theme.crimson, backgroundColor: "#210A10", paddingVertical: 8, paddingHorizontal: 10, marginBottom: 18, alignItems: "center" },
-  simulationText: { color: "#FF7A8E", fontSize: 9, fontWeight: "800", letterSpacing: 1.1, textAlign: "center" },
   sloganWrap: { alignItems: "center", marginVertical: 12 },
   slogan: { color: "#77717A", fontSize: 15, fontWeight: "900", letterSpacing: 2.2 },
   sloganAccent: { color: theme.orange, fontSize: 17, fontWeight: "900", letterSpacing: 4, marginTop: 2 },
@@ -300,13 +231,26 @@ const styles = StyleSheet.create({
   neonButtonText: { color: theme.orangeBright, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   helperText: { color: theme.muted, fontSize: 11, lineHeight: 17, textAlign: "center", marginTop: 9 },
-  previewRow: { flexDirection: "row", gap: 10, marginTop: 16 },
   tabBar: { flexDirection: "row", borderTopWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingTop: 10, paddingBottom: 7 },
   tabItem: { flex: 1, alignItems: "center", gap: 3 },
   tabIcon: { color: theme.muted, fontSize: 20 },
   tabText: { color: theme.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
   tabActive: { color: theme.orangeBright },
- color: theme.muted, textAlign: "center", fontSize: 9, letterSpacing: 2, marginTop: 25 },
+  emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 25 },
+  emptyMark: { color: theme.orange, fontSize: 58, marginBottom: 10 },
+  emptyTitle: { color: theme.text, fontSize: 18, fontWeight: "900", letterSpacing: 3 },
+  sectionTitle: { color: theme.orangeBright, fontSize: 13, fontWeight: "900", letterSpacing: 2, marginTop: 10, marginBottom: 10 },
+  slotCard: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 14, padding: 13, marginBottom: 9 },
+  slotIndex: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: theme.orange, alignItems: "center", justifyContent: "center", marginRight: 12 },
+  slotIndexText: { color: theme.orange, fontWeight: "900", fontSize: 12 },
+  slotInfo: { flex: 1 },
+  slotLabel: { color: theme.textSecondary, fontSize: 9, letterSpacing: 1.5, fontWeight: "800" },
+  slotNumber: { color: theme.text, fontSize: 14, marginTop: 4 },
+  editMark: { color: theme.orange, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  aboutCard: { borderWidth: 1, borderColor: theme.border, borderRadius: 14, backgroundColor: theme.surface, padding: 15, marginTop: 18 },
+  aboutTitle: { color: theme.orange, fontSize: 11, fontWeight: "900", letterSpacing: 2, marginBottom: 7 },
+  aboutText: { color: theme.textSecondary, fontSize: 12, lineHeight: 19 },
+  versionText: { color: theme.muted, textAlign: "center", fontSize: 9, letterSpacing: 2, marginTop: 25 },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.82)", justifyContent: "center", padding: 20 },
   modalCard: { backgroundColor: theme.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.orange, padding: 18, gap: 12 },
   modalTitle: { color: theme.orangeBright, fontSize: 17, fontWeight: "900", letterSpacing: 2 },
