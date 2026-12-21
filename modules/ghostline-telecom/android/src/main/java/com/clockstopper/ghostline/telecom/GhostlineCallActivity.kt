@@ -8,6 +8,7 @@ import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -80,12 +81,12 @@ class GhostlineCallActivity : Activity() {
     state = text("Connecting", 12, ember, false); root.addView(state, matchWrap(0, 3))
     timer = text("", 17, ember, true); root.addView(timer, matchWrap(0, 10))
     val divider = View(this).apply {
-      background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.argb(210, orange)); cornerRadius = dp(2).toFloat() }
+      background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.argb(210, Color.red(orange), Color.green(orange), Color.blue(orange))); cornerRadius = dp(2).toFloat() }
     }
     root.addView(divider, LinearLayout.LayoutParams(dp(90), dp(2)).apply { bottomMargin = dp(12) })
     val scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false }
     controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-    scroll.addView(controls, ScrollView.LayoutParams(-1, -2))
+    scroll.addView(controls, ViewGroup.LayoutParams(-1, -2))
     root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     val footer = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -96,7 +97,7 @@ class GhostlineCallActivity : Activity() {
     footerText.addView(text("CLOCKSTOPPER", 12, ember, true).apply { gravity = Gravity.START })
     footerText.addView(text("SILENCE ABOVE ALL ELSE", 8, Color.LTGRAY, true).apply { gravity = Gravity.START })
     footer.addView(footerText, LinearLayout.LayoutParams(0, -2, 1f))
-    footer.addView(text("◉", 25, Color.argb(190, orange), true))
+    footer.addView(text("◉", 25, Color.argb(190, Color.red(orange), Color.green(orange), Color.blue(orange)), true))
     root.addView(footer, matchWrap(8, 0))
     setContentView(root)
   }
@@ -154,8 +155,7 @@ class GhostlineCallActivity : Activity() {
       Toast.makeText(this, "Use your carrier's supported add-call flow.", Toast.LENGTH_LONG).show()
     })
     addActionRow(*audioRow.toTypedArray())
-    val canTransfer = Build.VERSION.SDK_INT >= 28 &&
-      (GhostlineInCallService.primaryCall()?.details?.can(Call.Details.CAPABILITY_TRANSFER) == true)
+    val canTransfer = Build.VERSION.SDK_INT >= 34 && GhostlineInCallService.primaryCall()?.state == Call.STATE_ACTIVE
     addActionRow(
       button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
         if (canTransfer) promptTransfer() else Toast.makeText(this,
