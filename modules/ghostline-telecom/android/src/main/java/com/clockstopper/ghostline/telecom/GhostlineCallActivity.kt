@@ -1,21 +1,26 @@
 package com.clockstopper.ghostline.telecom
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.*
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import android.telecom.Call
 import java.util.Locale
 
 class GhostlineCallActivity : Activity() {
@@ -30,23 +35,17 @@ class GhostlineCallActivity : Activity() {
   private val orange = Color.rgb(255, 94, 0)
   private val ember = Color.rgb(255, 116, 28)
   private val crimson = Color.rgb(217, 4, 41)
-  private val bg = Color.rgb(8, 7, 9)
-  private val panel = Color.argb(190, 38, 25, 21)
+  private val panel = Color.argb(205, 22, 17, 18)
   private val poll = object : Runnable {
-    override fun run() {
-      if (!isFinishing) { refresh(); handler.postDelayed(this, 700) }
-    }
+    override fun run() { if (!isFinishing) { refresh(); handler.postDelayed(this, 700) } }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (android.os.Build.VERSION.SDK_INT >= 27) {
-      setShowWhenLocked(true)
-      setTurnScreenOn(true)
-    }
+    if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    window.statusBarColor = Color.rgb(10, 7, 8)
-    window.navigationBarColor = Color.rgb(10, 7, 8)
+    window.statusBarColor = Color.rgb(8, 5, 6)
+    window.navigationBarColor = Color.rgb(8, 5, 6)
     window.decorView.systemUiVisibility = 0
     keypadVisible = intent?.getBooleanExtra("show_dialpad", false) ?: false
     buildUi()
@@ -54,12 +53,10 @@ class GhostlineCallActivity : Activity() {
   }
 
   override fun onNewIntent(intent: android.content.Intent) {
-    super.onNewIntent(intent)
-    setIntent(intent)
+    super.onNewIntent(intent); setIntent(intent)
     if (intent.getBooleanExtra("show_dialpad", false)) keypadVisible = true
     refresh()
   }
-
   override fun onResume() { super.onResume(); handler.post(poll) }
   override fun onPause() { handler.removeCallbacks(poll); super.onPause() }
 
@@ -68,49 +65,38 @@ class GhostlineCallActivity : Activity() {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
       setPadding(dp(18), dp(14), dp(18), dp(10))
-      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.rgb(20, 9, 9), Color.rgb(8, 7, 9), Color.rgb(19, 9, 7)))
+      background = GhostlineWrapDrawable()
     }
     val brand = text("GHOSTLINE", 31, ember, true).apply {
       letterSpacing = 0.17f
       typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
-      setShadowLayer(18f, 0f, 0f, orange)
+      setShadowLayer(20f, 0f, 0f, orange)
     }
-    root.addView(brand, matchWrap(0, 0))
+    root.addView(brand, matchWrap())
     root.addView(text("WE DO NOT FORGIVE  •  WE DO NOT FORGET", 9, Color.LTGRAY, true), matchWrap(0, 2))
-    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 10))
-
-    title = text("CALL", 18, Color.WHITE, true)
-    root.addView(title, matchWrap(0, 8))
-    number = text("", 22, Color.WHITE, true)
-    root.addView(number, matchWrap(0, 4))
-    state = text("Connecting", 12, ember, false)
-    root.addView(state, matchWrap(0, 3))
-    timer = text("", 17, ember, true)
-    root.addView(timer, matchWrap(0, 10))
-
+    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 9))
+    title = text("CALL", 18, Color.WHITE, true); root.addView(title, matchWrap(0, 8))
+    number = text("", 22, Color.WHITE, true); root.addView(number, matchWrap(0, 4))
+    state = text("Connecting", 12, ember, false); root.addView(state, matchWrap(0, 3))
+    timer = text("", 17, ember, true); root.addView(timer, matchWrap(0, 10))
     val divider = View(this).apply {
-      background = GradientDrawable().apply { setColor(Color.argb(180, orange)); cornerRadius = dp(2).toFloat() }
+      background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.argb(210, orange)); cornerRadius = dp(2).toFloat() }
     }
     root.addView(divider, LinearLayout.LayoutParams(dp(90), dp(2)).apply { bottomMargin = dp(12) })
-
     val scroll = ScrollView(this).apply { isFillViewport = false; clipToPadding = false }
     controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
     scroll.addView(controls, ScrollView.LayoutParams(-1, -2))
     root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
     val footer = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER_VERTICAL
+      orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
       setPadding(dp(4), dp(5), dp(4), dp(2))
     }
-    val watch = text("◷", 38, ember, true).apply { setShadowLayer(14f, 0f, 0f, orange); setOnClickListener { } }
-    footer.addView(watch, LinearLayout.LayoutParams(dp(56), dp(48)))
+    footer.addView(text("◷", 38, ember, true), LinearLayout.LayoutParams(dp(56), dp(48)))
     val footerText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     footerText.addView(text("CLOCKSTOPPER", 12, ember, true).apply { gravity = Gravity.START })
     footerText.addView(text("SILENCE ABOVE ALL ELSE", 8, Color.LTGRAY, true).apply { gravity = Gravity.START })
     footer.addView(footerText, LinearLayout.LayoutParams(0, -2, 1f))
-    footer.addView(text("◉", 25, Color.argb(180, orange), true))
+    footer.addView(text("◉", 25, Color.argb(190, orange), true))
     root.addView(footer, matchWrap(8, 0))
     setContentView(root)
   }
@@ -118,75 +104,89 @@ class GhostlineCallActivity : Activity() {
   private fun refresh() {
     val call = GhostlineInCallService.primaryCall()
     if (call == null) { finish(); return }
-    val incoming = call.state == android.telecom.Call.STATE_RINGING
+    val incoming = call.state == Call.STATE_RINGING
     number.text = call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller"
     title.text = if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
     state.text = when (call.state) {
-      android.telecom.Call.STATE_RINGING -> "INCOMING"
-      android.telecom.Call.STATE_DIALING -> "CALLING…"
-      android.telecom.Call.STATE_CONNECTING -> "CONNECTING…"
-      android.telecom.Call.STATE_ACTIVE -> "CONNECTED"
-      android.telecom.Call.STATE_HOLDING -> "ON HOLD"
-      android.telecom.Call.STATE_DISCONNECTED -> "CALL ENDED"
+      Call.STATE_RINGING -> "INCOMING"
+      Call.STATE_DIALING -> "CALLING…"
+      Call.STATE_CONNECTING -> "CONNECTING…"
+      Call.STATE_ACTIVE -> "CONNECTED"
+      Call.STATE_HOLDING -> "ON HOLD"
+      Call.STATE_DISCONNECTED -> "CALL ENDED"
       else -> "CALL UPDATE"
     }
-    if (call.state == android.telecom.Call.STATE_ACTIVE && connectedAt == 0L) connectedAt = System.currentTimeMillis()
-    timer.text = if (connectedAt > 0L && call.state == android.telecom.Call.STATE_ACTIVE) {
+    if (call.state == Call.STATE_ACTIVE && connectedAt == 0L) connectedAt = System.currentTimeMillis()
+    timer.text = if (connectedAt > 0L && call.state == Call.STATE_ACTIVE) {
       val elapsed = ((System.currentTimeMillis() - connectedAt) / 1000L).coerceAtLeast(0)
       String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)
     } else ""
-    renderControls(incoming, call.state == android.telecom.Call.STATE_ACTIVE || call.state == android.telecom.Call.STATE_HOLDING)
+    renderControls(incoming, call.state == Call.STATE_ACTIVE || call.state == Call.STATE_HOLDING)
   }
 
   private fun renderControls(incoming: Boolean, connected: Boolean) {
     controls.removeAllViews()
     if (keypadVisible && connected && !incoming) { renderKeypad(); return }
     if (incoming) {
-      addActionRow(
-        button("DECLINE", crimson, true) { GhostlineInCallService.reject(); finish() },
-        button("ANSWER", orange) { GhostlineInCallService.answer(); refresh() }
-      )
+      addActionRow(button("DECLINE", crimson, true) { GhostlineInCallService.reject(); finish() },
+        button("ANSWER", orange) { GhostlineInCallService.answer(); refresh() })
       return
     }
-    if (!connected) {
-      addActionRow(button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
-      return
-    }
+    if (!connected) { addActionRow(button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() }); return }
     val snapshot = GhostlineInCallService.snapshot()
     addActionRow(
       button(if (snapshot["muted"].toString().toBoolean()) "MIC ON" else "MUTE", orange) {
-        val wasMuted = GhostlineInCallService.snapshot()["muted"].toString().toBoolean()
-        GhostlineInCallService.setMicrophoneMuted(!wasMuted)
-        refresh()
+        GhostlineInCallService.setMicrophoneMuted(!GhostlineInCallService.snapshot()["muted"].toString().toBoolean()); refresh()
       },
-      button(if (GhostlineInCallService.primaryCall()?.state == android.telecom.Call.STATE_HOLDING) "RESUME" else "HOLD", orange) {
+      button(if (GhostlineInCallService.primaryCall()?.state == Call.STATE_HOLDING) "RESUME" else "HOLD", orange) {
         GhostlineInCallService.toggleHold(); refresh()
-      }
-    )
+      })
     addActionRow(
       button(if (snapshot["speaker"].toString().toBoolean()) "EARPIECE" else "SPEAKER", orange) {
-        GhostlineInCallService.setSpeaker(!GhostlineInCallService.snapshot()["speaker"].toString().toBoolean())
-        refresh()
+        GhostlineInCallService.setSpeaker(!GhostlineInCallService.snapshot()["speaker"].toString().toBoolean()); refresh()
       },
-      button("KEYPAD", orange) { keypadVisible = true; renderKeypad() }
-    )
+      button("KEYPAD", orange) { keypadVisible = true; renderKeypad() })
     val audioRow = mutableListOf<View>()
-    if (snapshot["bluetoothAvailable"].toString().toBoolean()) {
-      audioRow.add(button("BLUETOOTH", orange) {
-        val enabled = GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()
-        GhostlineInCallService.setBluetooth(!enabled); refresh()
-      })
-    }
+    if (snapshot["bluetoothAvailable"].toString().toBoolean()) audioRow.add(button("BLUETOOTH", orange) {
+      GhostlineInCallService.setBluetooth(!GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()); refresh()
+    })
     audioRow.add(button("ADD CALL", orange) {
-      Toast.makeText(this, "Add a second call using your carrier's supported call flow.", Toast.LENGTH_LONG).show()
+      Toast.makeText(this, "Use your carrier's supported add-call flow.", Toast.LENGTH_LONG).show()
     })
     addActionRow(*audioRow.toTypedArray())
+    val canTransfer = Build.VERSION.SDK_INT >= 28 &&
+      (GhostlineInCallService.primaryCall()?.details?.can(Call.Details.CAPABILITY_TRANSFER) == true)
     addActionRow(
-      button("TRANSFER", ember) {
-        Toast.makeText(this, "Your carrier must expose native call-transfer support before Ghostline can complete a transfer.", Toast.LENGTH_LONG).show()
+      button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
+        if (canTransfer) promptTransfer() else Toast.makeText(this,
+          "This call or carrier does not expose Android call-transfer support. No transfer was attempted.", Toast.LENGTH_LONG).show()
       },
-      button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() }
-    )
+      button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
+  }
+
+  private fun promptTransfer() {
+    val input = EditText(this).apply {
+      hint = "Destination phone number"
+      setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+      inputType = InputType.TYPE_CLASS_PHONE
+      setSingleLine(true)
+    }
+    AlertDialog.Builder(this)
+      .setTitle("TRANSFER CALL")
+      .setMessage("Enter the number to transfer this live call to. Your carrier must accept the transfer.")
+      .setView(input)
+      .setNegativeButton("CANCEL", null)
+      .setPositiveButton("TRANSFER") { _, _ ->
+        val destination = input.text.toString().trim().filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+        if (destination.isBlank()) {
+          Toast.makeText(this, "Enter a valid destination number.", Toast.LENGTH_LONG).show()
+        } else {
+          val success = GhostlineInCallService.transfer(destination)
+          Toast.makeText(this, if (success) "Transfer request sent to Android Telecom." else
+            "Transfer was not accepted. Your call remains connected.", Toast.LENGTH_LONG).show()
+          refresh()
+        }
+      }.show()
   }
 
   private fun renderKeypad() {
@@ -198,60 +198,94 @@ class GhostlineCallActivity : Activity() {
         handler.postDelayed({ GhostlineInCallService.stopDtmf() }, 160)
       }
       grid.addView(b, GridLayout.LayoutParams().apply {
-        width = 0
-        height = dp(66)
+        width = 0; height = dp(66)
         columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
         setMargins(dp(5), dp(4), dp(5), dp(4))
       })
     }
     controls.addView(grid, LinearLayout.LayoutParams(-1, -2))
-    addActionRow(button("BACK TO CALL", orange) { keypadVisible = false; refresh() })
-    addActionRow(button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
+    addActionRow(button("BACK TO CALL", orange) { keypadVisible = false; refresh() },
+      button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
   }
 
   private fun addActionRow(vararg views: View) {
-    val row = LinearLayout(this).apply {
-      orientation = LinearLayout.HORIZONTAL
-      gravity = Gravity.CENTER
-    }
-    views.forEach { view ->
-      row.addView(view, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
-        setMargins(dp(5), dp(6), dp(5), dp(6))
-      })
-    }
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+      setMargins(dp(5), dp(5), dp(5), dp(5))
+    }) }
     controls.addView(row, LinearLayout.LayoutParams(-1, -2))
   }
 
   private fun button(label: String, glow: Int, danger: Boolean = false, action: () -> Unit): Button =
     Button(this).apply {
-      text = label
-      textSize = 11f
-      letterSpacing = 0.06f
+      text = label; textSize = 10f; letterSpacing = 0.045f
       typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
       setTextColor(Color.WHITE)
-      background = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
+      background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
         cornerRadius = dp(20).toFloat()
-        setColor(if (danger) Color.argb(210, 83, 10, 20) else panel)
-        setStroke(dp(1), if (danger) crimson else Color.argb(220, glow))
+        setColor(if (danger) Color.argb(225, 76, 7, 20) else panel)
+        setStroke(dp(1), if (danger) crimson else Color.argb(230, glow))
       }
-      elevation = dp(7).toFloat()
-      isAllCaps = true
+      elevation = dp(7).toFloat(); isAllCaps = true
       setOnClickListener { action() }
     }
 
   private fun text(value: String, size: Int, color: Int, bold: Boolean) =
     TextView(this).apply {
-      text = value
-      textSize = size.toFloat()
-      setTextColor(color)
-      gravity = Gravity.CENTER
+      text = value; textSize = size.toFloat(); setTextColor(color); gravity = Gravity.CENTER
       if (bold) typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
       if (color == orange || color == ember) setShadowLayer(12f, 0f, 0f, orange)
     }
-
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
   private fun matchWrap(top: Int = 0, bottom: Int = 0) =
     LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(top), 0, dp(bottom)) }
+
+  private inner class GhostlineWrapDrawable : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas: Canvas) {
+      val b = bounds
+      val w = b.width().toFloat(); val h = b.height().toFloat()
+      p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(Color.rgb(30, 9, 8), Color.rgb(7, 6, 8), Color.rgb(25, 8, 7)), null, Shader.TileMode.CLAMP)
+      canvas.drawRect(b, p); p.shader = null
+      p.style = Paint.Style.STROKE; p.strokeWidth = dp(1).toFloat()
+      p.color = Color.argb(55, 255, 92, 24)
+      val cx = w * .5f; val cy = h * .36f; val radius = w * .43f
+      for (i in 0..3) canvas.drawCircle(cx, cy, radius - i * dp(10), p)
+      p.color = Color.argb(38, 255, 130, 50); p.strokeWidth = dp(2).toFloat()
+      for (i in 0 until 12) {
+        val a = Math.toRadians((i * 30 - 90).toDouble())
+        val r1 = radius * .82f; val r2 = radius * .95f
+        canvas.drawLine(cx + kotlin.math.cos(a).toFloat() * r1, cy + kotlin.math.sin(a).toFloat() * r1,
+          cx + kotlin.math.cos(a).toFloat() * r2, cy + kotlin.math.sin(a).toFloat() * r2, p)
+      }
+      p.style = Paint.Style.FILL
+      p.shader = RadialGradient(cx, cy, radius, intArrayOf(Color.argb(48, 255, 78, 15), Color.argb(0, 255, 40, 0)), null, Shader.TileMode.CLAMP)
+      canvas.drawCircle(cx, cy, radius, p); p.shader = null
+      // Hood silhouette, kept low-contrast so live call controls remain readable.
+      val hood = Path().apply {
+        moveTo(cx - w*.34f, cy + h*.23f); cubicTo(cx-w*.30f, cy-h*.10f, cx-w*.22f, cy-h*.28f, cx, cy-h*.30f)
+        cubicTo(cx+w*.22f, cy-h*.28f, cx+w*.30f, cy-h*.10f, cx+w*.34f, cy+h*.23f)
+        cubicTo(cx+w*.22f, cy+h*.35f, cx-w*.22f, cy+h*.35f, cx-w*.34f, cy+h*.23f); close()
+      }
+      p.color = Color.argb(145, 4, 4, 7); canvas.drawPath(hood, p)
+      p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat(); p.color = Color.argb(115, 255, 85, 24)
+      canvas.drawPath(hood, p); p.style = Paint.Style.FILL
+      val mask = RectF(cx-w*.19f, cy-h*.12f, cx+w*.19f, cy+h*.12f)
+      p.color = Color.argb(175, 22, 19, 19); canvas.drawRoundRect(mask, dp(34).toFloat(), dp(34).toFloat(), p)
+      p.color = Color.argb(170, 255, 106, 36); p.strokeWidth = dp(2).toFloat(); p.style = Paint.Style.STROKE
+      canvas.drawLine(cx-w*.12f, cy-h*.035f, cx-w*.045f, cy-h*.035f, p)
+      canvas.drawLine(cx+w*.045f, cy-h*.035f, cx+w*.12f, cy-h*.035f, p)
+      canvas.drawArc(mask, 15f, 150f, false, p); p.style = Paint.Style.FILL
+      p.color = Color.argb(50, 255, 80, 20)
+      canvas.drawCircle(w*.12f, h*.84f, w*.20f, p); canvas.drawCircle(w*.88f, h*.84f, w*.20f, p)
+      p.color = Color.argb(180, 255, 90, 25); p.style = Paint.Style.STROKE; p.strokeWidth = dp(1).toFloat()
+      canvas.drawRect(dp(7).toFloat(), dp(7).toFloat(), w-dp(7), h-dp(7), p)
+      p.style = Paint.Style.FILL
+    }
+    override fun setAlpha(alpha: Int) { p.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { p.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+  }
 }
