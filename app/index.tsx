@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EMPTY_SLOTS, loadTransferSlots, saveTransferSlots, TransferSlot } from "../src/storage/transferSlots";
 import { theme } from "../src/theme";
-import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer } from "../modules/ghostline-telecom/src";
+import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer, saveNativeTransferSlots } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
 const KEYS = [
@@ -44,7 +44,7 @@ export default function GhostlineHome() {
   const digits = useMemo(() => number.replace(/[^0-9+*#]/g, ""), [number]);
 
   useEffect(() => {
-    loadTransferSlots().then(setSlots);
+    loadTransferSlots().then(saved => { setSlots(saved); saveNativeTransferSlots(saved); });
     const refreshRole = () => setIsDefaultDialer(isGhostlineDefaultDialer());
     const subscription = Linking.addEventListener("url", event => {
       const incoming = event.url.startsWith("tel:") ? decodeURIComponent(event.url.slice(4)) : "";
@@ -61,7 +61,8 @@ export default function GhostlineHome() {
   const updateSlots = async (next: TransferSlot[]) => {
     setSlots(next);
     const saved = await saveTransferSlots(next);
-    if (!saved) Alert.alert("Storage unavailable", "Ghostline could not save these destination numbers securely on this device.");
+    const nativeSaved = saveNativeTransferSlots(next);
+    if (!saved || !nativeSaved) Alert.alert("Storage unavailable", "Ghostline could not sync the saved destinations to its native call screen.");
   };
 
   const openSlotEditor = (index: number) => {
