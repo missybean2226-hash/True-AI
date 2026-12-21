@@ -88,7 +88,18 @@ export default function GhostlineHome() {
         if (!placeNativeCall(digits)) Alert.alert("Call not placed", "Android Telecom could not start this call. Your number was not dialed.");
         return;
       }
-      await Linking.openURL("tel:" + digits);
+      const launched = requestGhostlineDefaultDialer();
+      if (launched) {
+        Alert.alert(
+          "Set Ghostline as your phone app",
+          "Android must make Ghostline the default phone app before it can show its own incoming and active-call screens. Choose Ghostline in the Android prompt, then tap CALL again."
+        );
+      } else {
+        Alert.alert(
+          "Ghostline needs phone-app access",
+          "Open Settings, choose Apps > Default apps > Phone app, and select Ghostline. Android will otherwise send calls to its current phone app."
+        );
+      }
     } catch {
       Alert.alert("Phone app unavailable", "This device did not open the phone dialer.");
     }
