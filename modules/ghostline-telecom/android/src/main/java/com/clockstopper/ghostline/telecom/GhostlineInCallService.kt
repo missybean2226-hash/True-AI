@@ -35,6 +35,14 @@ class GhostlineInCallService : InCallService() {
     super.onCallAdded(call)
     serviceInstance = this
     managedCalls.addIfAbsent(call)
+    // The default dialer owns the in-call UI. Bring Ghostline forward as Telecom
+    // delivers a call so outgoing calls do not remain stranded on the system dialer.
+    try {
+      val ui = Intent(this, GhostlineCallActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+      }
+      startActivity(ui)
+    } catch (_: Exception) { }
     val callback = object : Call.Callback() {
       override fun onStateChanged(call: Call, state: Int) {
         publishState()
