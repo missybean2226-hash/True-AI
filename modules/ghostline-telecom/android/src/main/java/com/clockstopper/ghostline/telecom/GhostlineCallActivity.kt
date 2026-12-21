@@ -280,7 +280,7 @@ class GhostlineCallActivity : Activity() {
         shape = android.graphics.drawable.GradientDrawable.RECTANGLE
         cornerRadius = dp(28).toFloat()
         setColor(if (danger) Color.argb(232, 62, 7, 19) else Color.argb(220, 25, 15, 17))
-        setStroke(dp(1), if (danger) Color.argb(245, crimson) else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
+        setStroke(dp(1), if (danger) crimson else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
       }
       setPadding(dp(10), dp(8), dp(10), dp(8))
       minHeight = dp(58)
