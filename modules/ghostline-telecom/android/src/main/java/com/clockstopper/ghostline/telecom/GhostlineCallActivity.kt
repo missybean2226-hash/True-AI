@@ -37,6 +37,7 @@ class GhostlineCallActivity : Activity() {
   private var transferPending = false
   private var transferReleaseShown = false
   private var transferDestination = ""
+  private var transferStartedAt = 0L
   private var callWaitStartedAt = 0L
   private var callWaitExpiredShown = false
   private val orange = Color.rgb(255, 94, 0)
@@ -168,6 +169,14 @@ class GhostlineCallActivity : Activity() {
     number.text = if (transferPending) "CALL HANDOFF" else (call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller")
     title.text = if (transferPending) "TRANSFER IN PROGRESS" else if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
     if (transferPending) {
+      if (transferStartedAt > 0L && System.currentTimeMillis() - transferStartedAt > 15_000L) {
+        transferPending = false
+        transferVisible = false
+        state.text = "ORIGINAL CALL STILL CONNECTED"
+        timer.text = ""
+        renderTransferFailure()
+        return
+      }
       state.text = "TRANSFER REQUEST SENT"
       timer.text = ""
       renderTransferStatus(false)
@@ -247,20 +256,37 @@ class GhostlineCallActivity : Activity() {
       val card = button(label + "\n" + display + "\n" + actionLabel, orange) {
         if (destination.isBlank()) Toast.makeText(this, "Add this number in Ghostline Settings.", Toast.LENGTH_LONG).show()
         else {
-          val accepted = GhostlineInCallService.transfer(destination)
-          if (accepted) {
-            transferPending = true
-            transferDestination = destination
-            transferVisible = false
-            refresh()
-          } else {
-            Toast.makeText(this, "Transfer request was not accepted. Your original call remains connected.", Toast.LENGTH_LONG).show()
-          }
+          AlertDialog.Builder(this)
+            .setTitle("CONFIRM BLIND HANDOFF")
+            .setMessage("Send this live call to $destination? Ghostline will keep the original call unless Android Telecom reports that the network released it. Destination connection is not guaranteed.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("CONFIRM") { _, _ ->
+              val accepted = GhostlineInCallService.transfer(destination)
+              if (accepted) {
+                transferPending = true
+                transferStartedAt = System.currentTimeMillis()
+                transferDestination = destination
+                transferVisible = false
+                refresh()
+              } else {
+                Toast.makeText(this, "Transfer is unavailable. Your original call remains connected.", Toast.LENGTH_LONG).show()
+              }
+            }
+            .show()
         }
       }
       controls.addView(card, LinearLayout.LayoutParams(-1, dp(68)).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
     }
     addActionRow(button("CANCEL", orange) { transferVisible = false; refresh() })
+  }
+
+  private fun renderTransferFailure() {
+    controls.removeAllViews()
+    controls.addView(text("TRANSFER NOT CONFIRMED", 21, ember, true), matchWrap(8, 8))
+    controls.addView(text("The original call is still connected. The network did not confirm a completed handoff, so Ghostline has not disconnected it.", 13, Color.WHITE, false), matchWrap(4, 16))
+    controls.addView(text("DESTINATION", 10, Color.LTGRAY, true), matchWrap(0, 3))
+    controls.addView(text(transferDestination, 17, ember, true), matchWrap(0, 10))
+    addActionRow(button("BACK TO CALL", orange) { transferStartedAt = 0L; refresh() })
   }
 
   private fun renderTransferStatus(networkReleased: Boolean) {
