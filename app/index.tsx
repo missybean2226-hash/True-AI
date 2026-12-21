@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert, PermissionsAndroid, KeyboardAvoidingView, Linking, Modal, Platform,
+  Alert, PermissionsAndroid, KeyboardAvoidingView, Linking, Modal, Platform, Image,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View, AppState
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -29,7 +29,10 @@ function NeonButton({ label, onPress, danger = false, compact = false }: {
 
 function Header({ subtitle }: { subtitle: string }) {
   return <View style={styles.header}>
-    <View><Text style={styles.brand}>GHOSTLINE</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+    <View style={styles.headerIdentity}>
+      <Image source={require("../assets/icon.png")} style={styles.headerEmblem} />
+      <View><Text style={styles.brand}>GHOSTLINE</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+    </View>
     <View style={styles.statusDot} />
   </View>;
 }
@@ -230,6 +233,8 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28 },
   screenPad: { flex: 1, paddingHorizontal: 20, paddingTop: 10 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
+  headerIdentity: { flexDirection: "row", alignItems: "center", gap: 10 },
+  headerEmblem: { width: 42, height: 42, borderRadius: 22, borderWidth: 1, borderColor: theme.orange, backgroundColor: "#EAEAEB" },
   brand: { color: theme.orangeBright, fontSize: 28, fontWeight: "900", letterSpacing: 5 },
   subtitle: { color: theme.textSecondary, fontSize: 10, letterSpacing: 2, marginTop: 2 },
   statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.orange, shadowColor: theme.orange, shadowOpacity: 0.9, shadowRadius: 8 },
