@@ -74,7 +74,7 @@ class GhostlineCallActivity : Activity() {
     val brand = text("GHOSTLINE", 31, ember, true).apply {
       letterSpacing = 0.17f
       typeface = Typeface.create("sans-serif-black", Typeface.BOLD_ITALIC)
-      shadowLayer = 18f, 0f, 0f, orange
+      setShadowLayer(18f, 0f, 0f, orange)
     }
     root.addView(brand, matchWrap(0, 0))
     root.addView(text("WE DO NOT FORGIVE  •  WE DO NOT FORGET", 9, Color.LTGRAY, true), matchWrap(0, 2))
@@ -104,7 +104,7 @@ class GhostlineCallActivity : Activity() {
       gravity = Gravity.CENTER_VERTICAL
       setPadding(dp(4), dp(5), dp(4), dp(2))
     }
-    val watch = text("◷", 38, ember, true).apply { shadowLayer = 14f; setOnClickListener { } }
+    val watch = text("◷", 38, ember, true).apply { setShadowLayer(14f, 0f, 0f, orange); setOnClickListener { } }
     footer.addView(watch, LinearLayout.LayoutParams(dp(56), dp(48)))
     val footerText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     footerText.addView(text("CLOCKSTOPPER", 12, ember, true).apply { gravity = Gravity.START })
