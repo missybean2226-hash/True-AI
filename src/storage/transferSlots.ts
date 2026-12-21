@@ -8,7 +8,7 @@ export type TransferSlot = {
 };
 
 export const EMPTY_SLOTS: TransferSlot[] = Array.from({ length: 4 }, (_, index) => ({
-  label: "DESTINATION " + (index + 1),
+  label: ["Alpha", "Bravo", "Charlie", "Delta"][index],
   number: ""
 }));
 
