@@ -29,6 +29,20 @@ class GhostlineTelecomModule : Module() {
       if (telecom.defaultDialerPackage != context.packageName) return@Function false
       GhostlineInCallService.placeCall(context, number)
     }
+    Function("saveTransferSlots") { slotsJson: String ->
+      val context = appContext.reactContext ?: return@Function false
+      try {
+        org.json.JSONArray(slotsJson)
+        context.getSharedPreferences("ghostline_native", Context.MODE_PRIVATE)
+          .edit().putString("transfer_slots", slotsJson).apply()
+        true
+      } catch (_: Exception) { false }
+    }
+    Function("getTransferSlots") {
+      val context = appContext.reactContext ?: return@Function "[]"
+      context.getSharedPreferences("ghostline_native", Context.MODE_PRIVATE)
+        .getString("transfer_slots", "[]") ?: "[]"
+    }
     Function("setMuted") { muted: Boolean -> GhostlineInCallService.setMicrophoneMuted(muted) }
     Function("getCallSnapshot") { GhostlineInCallService.snapshot() }
   }
