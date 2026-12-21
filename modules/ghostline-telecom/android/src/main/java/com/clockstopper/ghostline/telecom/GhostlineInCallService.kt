@@ -35,6 +35,9 @@ class GhostlineInCallService : InCallService() {
     super.onCallAdded(call)
     serviceInstance = this
     managedCalls.addIfAbsent(call)
+    // Do not launch an Activity directly from this background service.
+    // Outgoing UI is launched by the foreground native module; incoming UI
+    // is presented by the call-category full-screen notification below.
     val callback = object : Call.Callback() {
       override fun onStateChanged(call: Call, state: Int) {
         publishState()
@@ -183,13 +186,16 @@ class GhostlineInCallService : InCallService() {
     }
 
     @JvmStatic fun transfer(destination: String): Boolean {
-      if (Build.VERSION.SDK_INT < 34) return false
+      // Number transfer is only exposed by newer Android Telecom versions.
+      // Do not attempt it on Android 16/API 36 or older, or unless the live
+      // carrier call explicitly advertises transfer capability.
+      if (Build.VERSION.SDK_INT < 37) return false
       val cleaned = destination.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
       if (cleaned.isBlank()) return false
       val call = primaryCall() ?: return false
-      if (call.state != Call.STATE_ACTIVE) return false
+      if (call.state != Call.STATE_ACTIVE || !call.details.can(0x04000000)) return false
       return try {
-        call.transfer(Uri.fromParts("tel", cleaned, null), true)
+        call.transfer(Uri.fromParts("tel", cleaned, null), false)
         true
       } catch (_: Exception) { false }
     }

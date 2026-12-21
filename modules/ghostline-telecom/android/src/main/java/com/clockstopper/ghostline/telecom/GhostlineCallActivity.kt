@@ -33,6 +33,13 @@ class GhostlineCallActivity : Activity() {
   private lateinit var controls: LinearLayout
   private var connectedAt = 0L
   private var keypadVisible = false
+  private var transferVisible = false
+  private var transferPending = false
+  private var transferReleaseShown = false
+  private var transferDestination = ""
+  private var transferStartedAt = 0L
+  private var callWaitStartedAt = 0L
+  private var callWaitExpiredShown = false
   private val orange = Color.rgb(255, 94, 0)
   private val ember = Color.rgb(255, 116, 28)
   private val crimson = Color.rgb(217, 4, 41)
@@ -49,6 +56,7 @@ class GhostlineCallActivity : Activity() {
     window.navigationBarColor = Color.rgb(8, 5, 6)
     window.decorView.systemUiVisibility = 0
     keypadVisible = intent?.getBooleanExtra("show_dialpad", false) ?: false
+    callWaitStartedAt = System.currentTimeMillis()
     buildUi()
     refresh()
   }
@@ -56,6 +64,10 @@ class GhostlineCallActivity : Activity() {
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent); setIntent(intent)
     if (intent.getBooleanExtra("show_dialpad", false)) keypadVisible = true
+    if (GhostlineInCallService.primaryCall() == null) {
+      callWaitStartedAt = System.currentTimeMillis()
+      callWaitExpiredShown = false
+    }
     refresh()
   }
   override fun onResume() { super.onResume(); handler.post(poll) }
@@ -75,8 +87,16 @@ class GhostlineCallActivity : Activity() {
     }
     root.addView(brand, matchWrap())
     root.addView(text("WE DO NOT FORGIVE  •  WE DO NOT FORGET", 9, Color.LTGRAY, true), matchWrap(0, 2))
-    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 9))
-    title = text("CALL", 18, Color.WHITE, true); root.addView(title, matchWrap(0, 8))
+    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 3))
+    root.addView(text("PRIVATE CELLULAR INTERFACE", 8, Color.rgb(143, 112, 105), true), matchWrap(0, 12))
+    title = text("CALL", 18, Color.WHITE, true).apply {
+      setPadding(dp(18), dp(7), dp(18), dp(7))
+      background = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat()
+        setColor(Color.argb(150, 24, 13, 15))
+        setStroke(dp(1), Color.argb(150, 255, 94, 0))
+      }
+    }; root.addView(title, matchWrap(0, 10))
     number = text("", 22, Color.WHITE, true); root.addView(number, matchWrap(0, 4))
     state = text("Connecting", 12, ember, false); root.addView(state, matchWrap(0, 3))
     timer = text("", 17, ember, true); root.addView(timer, matchWrap(0, 10))
@@ -92,7 +112,14 @@ class GhostlineCallActivity : Activity() {
       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
       setPadding(dp(4), dp(5), dp(4), dp(2))
     }
-    footer.addView(text("◷", 38, ember, true), LinearLayout.LayoutParams(dp(56), dp(48)))
+    footer.addView(text("◷", 38, ember, true).apply {
+      background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(Color.argb(115, 25, 11, 12))
+        setStroke(dp(1), Color.argb(185, 255, 94, 0))
+      }
+      setShadowLayer(14f, 0f, 0f, orange)
+    }, LinearLayout.LayoutParams(dp(56), dp(56)))
     val footerText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     footerText.addView(text("CLOCKSTOPPER", 12, ember, true).apply { gravity = Gravity.START })
     footerText.addView(text("SILENCE ABOVE ALL ELSE", 8, Color.LTGRAY, true).apply { gravity = Gravity.START })
@@ -104,10 +131,57 @@ class GhostlineCallActivity : Activity() {
 
   private fun refresh() {
     val call = GhostlineInCallService.primaryCall()
-    if (call == null) { finish(); return }
+    if (call == null) {
+      if (transferPending) {
+        if (!transferReleaseShown) {
+          transferReleaseShown = true
+          renderTransferStatus(true)
+          handler.postDelayed({ if (!isFinishing) finish() }, 3200)
+        }
+        return
+      }
+      val waited = System.currentTimeMillis() - callWaitStartedAt
+      if (callWaitStartedAt > 0L && waited < 20_000L) {
+        title.text = "CONNECTING CALL"
+        number.text = "WAITING FOR TELECOM"
+        state.text = "ESTABLISHING CELLULAR CALL"
+        timer.text = ""
+        controls.removeAllViews()
+        controls.addView(text("SECURE LINE INITIALIZING", 12, ember, true), matchWrap(12, 8))
+        return
+      }
+      if (!callWaitExpiredShown && callWaitStartedAt > 0L) {
+        callWaitExpiredShown = true
+        title.text = "CALL UNAVAILABLE"
+        number.text = "NO ACTIVE TELECOM CALL"
+        state.text = "CALL COULD NOT BE CONNECTED"
+        timer.text = ""
+        controls.removeAllViews()
+        controls.addView(text("CHECK DEFAULT PHONE APP AND TELECOM PERMISSIONS", 10, ember, true), matchWrap(12, 8))
+        handler.postDelayed({ if (!isFinishing) finish() }, 2200)
+        return
+      }
+      if (callWaitStartedAt == 0L) finish()
+      return
+    }
+    callWaitStartedAt = 0L
     val incoming = call.state == Call.STATE_RINGING
-    number.text = call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller"
-    title.text = if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
+    number.text = if (transferPending) "CALL HANDOFF" else (call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller")
+    title.text = if (transferPending) "TRANSFER IN PROGRESS" else if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
+    if (transferPending) {
+      if (transferStartedAt > 0L && System.currentTimeMillis() - transferStartedAt > 15_000L) {
+        transferPending = false
+        transferVisible = false
+        state.text = "ORIGINAL CALL STILL CONNECTED"
+        timer.text = ""
+        renderTransferFailure()
+        return
+      }
+      state.text = "TRANSFER REQUEST SENT"
+      timer.text = ""
+      renderTransferStatus(false)
+      return
+    }
     state.text = when (call.state) {
       Call.STATE_RINGING -> "INCOMING"
       Call.STATE_DIALING -> "CALLING…"
@@ -127,6 +201,8 @@ class GhostlineCallActivity : Activity() {
 
   private fun renderControls(incoming: Boolean, connected: Boolean) {
     controls.removeAllViews()
+    if (transferPending) { renderTransferStatus(false); return }
+    if (transferVisible && connected && !incoming) { renderTransferPicker(); return }
     if (keypadVisible && connected && !incoming) { renderKeypad(); return }
     if (incoming) {
       addActionRow(button("DECLINE", crimson, true) { GhostlineInCallService.reject(); finish() },
@@ -151,42 +227,85 @@ class GhostlineCallActivity : Activity() {
     if (snapshot["bluetoothAvailable"].toString().toBoolean()) audioRow.add(button("BLUETOOTH", orange) {
       GhostlineInCallService.setBluetooth(!GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()); refresh()
     })
-    audioRow.add(button("ADD CALL", orange) {
-      Toast.makeText(this, "Use your carrier's supported add-call flow.", Toast.LENGTH_LONG).show()
-    })
-    addActionRow(*audioRow.toTypedArray())
-    val canTransfer = Build.VERSION.SDK_INT >= 34 && GhostlineInCallService.primaryCall()?.state == Call.STATE_ACTIVE
+    if (audioRow.isNotEmpty()) addActionRow(*audioRow.toTypedArray())
+    val activeCall = GhostlineInCallService.primaryCall()
+    val canTransfer = Build.VERSION.SDK_INT >= 37 &&
+      activeCall?.state == Call.STATE_ACTIVE && activeCall.details.can(0x04000000)
     addActionRow(
       button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
-        if (canTransfer) promptTransfer() else Toast.makeText(this,
+        if (canTransfer) { transferVisible = true; renderTransferPicker() } else Toast.makeText(this,
           "This call or carrier does not expose Android call-transfer support. No transfer was attempted.", Toast.LENGTH_LONG).show()
       },
       button("END CALL", crimson, true) { GhostlineInCallService.disconnect(); finish() })
   }
 
-  private fun promptTransfer() {
-    val input = EditText(this).apply {
-      hint = "Destination phone number"
-      setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-      inputType = InputType.TYPE_CLASS_PHONE
-      setSingleLine(true)
-    }
-    AlertDialog.Builder(this)
-      .setTitle("TRANSFER CALL")
-      .setMessage("Enter the number to transfer this live call to. Your carrier must accept the transfer.")
-      .setView(input)
-      .setNegativeButton("CANCEL", null)
-      .setPositiveButton("TRANSFER") { _, _ ->
-        val destination = input.text.toString().trim().filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
-        if (destination.isBlank()) {
-          Toast.makeText(this, "Enter a valid destination number.", Toast.LENGTH_LONG).show()
-        } else {
-          val success = GhostlineInCallService.transfer(destination)
-          Toast.makeText(this, if (success) "Transfer request sent to Android Telecom." else
-            "Transfer was not accepted. Your call remains connected.", Toast.LENGTH_LONG).show()
-          refresh()
+  private fun renderTransferPicker() {
+    controls.removeAllViews()
+    controls.addView(text("TRANSFER CALL", 23, ember, true), matchWrap(8, 4))
+    controls.addView(text("SELECT A DESTINATION", 11, Color.WHITE, true), matchWrap(0, 4))
+    controls.addView(text("BLIND HANDOFF  •  NO CONFERENCE", 9, Color.rgb(181, 91, 75), true), matchWrap(0, 14))
+    val raw = getSharedPreferences("ghostline_native", MODE_PRIVATE).getString("transfer_slots", "[]") ?: "[]"
+    val slots = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
+    val names = arrayOf("ALPHA", "BRAVO", "CHARLIE", "DELTA")
+    val grid = GridLayout(this).apply { columnCount = 2 }
+    for (index in 0..3) {
+      val item = slots.optJSONObject(index)
+      val label = item?.optString("label")?.takeIf { it.isNotBlank() } ?: names[index]
+      val destination = item?.optString("number")?.trim().orEmpty()
+      val display = if (destination.isBlank()) "NOT CONFIGURED" else destination
+      val actionLabel = if (destination.isBlank()) "EMPTY" else "SELECT"
+      val card = button(label + "\n" + display + "\n" + actionLabel, orange) {
+        if (destination.isBlank()) Toast.makeText(this, "Add this number in Ghostline Settings.", Toast.LENGTH_LONG).show()
+        else {
+          AlertDialog.Builder(this)
+            .setTitle("CONFIRM BLIND HANDOFF")
+            .setMessage("Send this live call to $destination? Ghostline will keep the original call unless Android Telecom reports that the network released it. Destination connection is not guaranteed.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("CONFIRM") { _, _ ->
+              val accepted = GhostlineInCallService.transfer(destination)
+              if (accepted) {
+                transferPending = true
+                transferStartedAt = System.currentTimeMillis()
+                transferDestination = destination
+                transferVisible = false
+                refresh()
+              } else {
+                Toast.makeText(this, "Transfer is unavailable. Your original call remains connected.", Toast.LENGTH_LONG).show()
+              }
+            }
+            .show()
         }
-      }.show()
+      }
+      grid.addView(card, GridLayout.LayoutParams().apply {
+        width = dp(126); height = dp(126)
+        setMargins(dp(5), dp(5), dp(5), dp(5))
+      })
+    }
+    controls.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
+    addActionRow(button("CANCEL", orange) { transferVisible = false; refresh() })
+  }
+
+  private fun renderTransferFailure() {
+    controls.removeAllViews()
+    controls.addView(text("TRANSFER NOT CONFIRMED", 21, ember, true), matchWrap(8, 8))
+    controls.addView(text("The original call is still connected. The network did not confirm a completed handoff, so Ghostline has not disconnected it.", 13, Color.WHITE, false), matchWrap(4, 16))
+    controls.addView(text("DESTINATION", 10, Color.LTGRAY, true), matchWrap(0, 3))
+    controls.addView(text(transferDestination, 17, ember, true), matchWrap(0, 10))
+    addActionRow(button("BACK TO CALL", orange) { transferStartedAt = 0L; refresh() })
+  }
+
+  private fun renderTransferStatus(networkReleased: Boolean) {
+    controls.removeAllViews()
+    controls.addView(text(if (networkReleased) "HANDOFF RELEASED" else "TRANSFER REQUEST SENT", 22, ember, true), matchWrap(8, 8))
+    controls.addView(text(if (networkReleased)
+      "The phone network released the original call from Ghostline. Destination connection is not independently confirmed."
+      else "Ghostline has sent a blind-transfer request to the selected destination. The original caller is hidden from this screen while the network processes the handoff.",
+      13, Color.WHITE, false), matchWrap(4, 16))
+    controls.addView(text("DESTINATION", 10, Color.LTGRAY, true), matchWrap(0, 3))
+    controls.addView(text(transferDestination, 17, ember, true), matchWrap(0, 10))
+    if (!networkReleased) {
+      controls.addView(text("WAITING FOR NETWORK RELEASE", 10, Color.LTGRAY, true), matchWrap(0, 8))
+    }
   }
 
   private fun renderKeypad() {
@@ -198,9 +317,9 @@ class GhostlineCallActivity : Activity() {
         handler.postDelayed({ GhostlineInCallService.stopDtmf() }, 160)
       }
       grid.addView(b, GridLayout.LayoutParams().apply {
-        width = 0; height = dp(66)
+        width = dp(88); height = dp(88)
         columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-        setMargins(dp(5), dp(4), dp(5), dp(4))
+        setMargins(dp(4), dp(4), dp(4), dp(4))
       })
     }
     controls.addView(grid, LinearLayout.LayoutParams(-1, -2))
@@ -210,8 +329,8 @@ class GhostlineCallActivity : Activity() {
 
   private fun addActionRow(vararg views: View) {
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
-      setMargins(dp(5), dp(5), dp(5), dp(5))
+    views.forEach { view -> row.addView(view, LinearLayout.LayoutParams(dp(88), dp(88)).apply {
+      setMargins(dp(4), dp(4), dp(4), dp(4))
     }) }
     controls.addView(row, LinearLayout.LayoutParams(-1, -2))
   }
@@ -222,12 +341,14 @@ class GhostlineCallActivity : Activity() {
       typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
       setTextColor(Color.WHITE)
       background = android.graphics.drawable.GradientDrawable().apply {
-        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-        cornerRadius = dp(20).toFloat()
-        setColor(if (danger) Color.argb(225, 76, 7, 20) else panel)
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(if (danger) Color.argb(232, 62, 7, 19) else Color.argb(220, 25, 15, 17))
         setStroke(dp(1), if (danger) crimson else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
       }
-      elevation = dp(7).toFloat(); isAllCaps = true
+      setPadding(dp(10), dp(8), dp(10), dp(8))
+      minHeight = dp(58)
+      if (label == "ANSWER") setTextColor(Color.rgb(118, 255, 168))
+      elevation = dp(9).toFloat(); isAllCaps = true
       setOnClickListener { action() }
     }
 

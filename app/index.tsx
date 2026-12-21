@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert, PermissionsAndroid, KeyboardAvoidingView, Linking, Modal, Platform,
+  Alert, PermissionsAndroid, KeyboardAvoidingView, Linking, Modal, Platform, Image,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View, AppState
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EMPTY_SLOTS, loadTransferSlots, saveTransferSlots, TransferSlot } from "../src/storage/transferSlots";
 import { theme } from "../src/theme";
-import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer } from "../modules/ghostline-telecom/src";
+import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer, saveNativeTransferSlots } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
 const KEYS = [
@@ -29,7 +29,10 @@ function NeonButton({ label, onPress, danger = false, compact = false }: {
 
 function Header({ subtitle }: { subtitle: string }) {
   return <View style={styles.header}>
-    <View><Text style={styles.brand}>GHOSTLINE</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+    <View style={styles.headerIdentity}>
+      <Image source={require("../assets/icon.png")} style={styles.headerEmblem} />
+      <View><Text style={styles.brand}>GHOSTLINE</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
+    </View>
     <View style={styles.statusDot} />
   </View>;
 }
@@ -44,7 +47,7 @@ export default function GhostlineHome() {
   const digits = useMemo(() => number.replace(/[^0-9+*#]/g, ""), [number]);
 
   useEffect(() => {
-    loadTransferSlots().then(setSlots);
+    loadTransferSlots().then(saved => { setSlots(saved); saveNativeTransferSlots(saved); });
     const refreshRole = () => setIsDefaultDialer(isGhostlineDefaultDialer());
     const subscription = Linking.addEventListener("url", event => {
       const incoming = event.url.startsWith("tel:") ? decodeURIComponent(event.url.slice(4)) : "";
@@ -61,7 +64,8 @@ export default function GhostlineHome() {
   const updateSlots = async (next: TransferSlot[]) => {
     setSlots(next);
     const saved = await saveTransferSlots(next);
-    if (!saved) Alert.alert("Storage unavailable", "Ghostline could not save these destination numbers securely on this device.");
+    const nativeSaved = saveNativeTransferSlots(next);
+    if (!saved || !nativeSaved) Alert.alert("Storage unavailable", "Ghostline could not sync the saved destinations to its native call screen.");
   };
 
   const openSlotEditor = (index: number) => {
@@ -88,7 +92,18 @@ export default function GhostlineHome() {
         if (!placeNativeCall(digits)) Alert.alert("Call not placed", "Android Telecom could not start this call. Your number was not dialed.");
         return;
       }
-      await Linking.openURL("tel:" + digits);
+      const launched = requestGhostlineDefaultDialer();
+      if (launched) {
+        Alert.alert(
+          "Set Ghostline as your phone app",
+          "Android must make Ghostline the default phone app before it can show its own incoming and active-call screens. Choose Ghostline in the Android prompt, then tap CALL again."
+        );
+      } else {
+        Alert.alert(
+          "Ghostline needs phone-app access",
+          "Open Settings, choose Apps > Default apps > Phone app, and select Ghostline. Android will otherwise send calls to its current phone app."
+        );
+      }
     } catch {
       Alert.alert("Phone app unavailable", "This device did not open the phone dialer.");
     }
@@ -97,6 +112,15 @@ export default function GhostlineHome() {
   const renderDialer = () => (
     <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header subtitle="PRIVATE CELLULAR INTERFACE" />
+      <View style={styles.heroEmblem}>
+        <View style={styles.heroRingOuter}>
+          <View style={styles.heroRingInner}>
+            <Text style={styles.heroWatch}>◷</Text>
+            <Text style={styles.heroMark}>CLOCKSTOPPER</Text>
+            <Text style={styles.heroMicro}>SILENCE ABOVE ALL ELSE</Text>
+          </View>
+        </View>
+      </View>
       <View style={styles.sloganWrap}>
         <Text style={styles.slogan}>WE DO NOT FORGIVE.</Text>
         <Text style={styles.slogan}>WE DO NOT FORGET.</Text>
@@ -121,7 +145,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.callActions}>
         <NeonButton label="CALL" onPress={startSystemDial} />
-        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Calls open your current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
+        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Ghostline's native calling service." : "Set Ghostline as your default phone app to use its custom call screens."}</Text>
       </View>
     </ScrollView>
   );
@@ -161,7 +185,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>CALL TRANSFER</Text>
-        <Text style={styles.aboutText}>Saved destinations are ready. Live call transfer still requires native Android Telecom and carrier support; it is not yet enabled.</Text>
+        <Text style={styles.aboutText}>Alpha, Bravo, Charlie and Delta sync to the native in-call transfer screen. Number transfer requires Android 17/API 37 or newer and an active call that advertises transfer support. This device may not expose that capability.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
@@ -209,9 +233,17 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 28 },
   screenPad: { flex: 1, paddingHorizontal: 20, paddingTop: 10 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
+  headerIdentity: { flexDirection: "row", alignItems: "center", gap: 10 },
+  headerEmblem: { width: 42, height: 42, borderRadius: 22, borderWidth: 1, borderColor: theme.orange, backgroundColor: "#EAEAEB" },
   brand: { color: theme.orangeBright, fontSize: 28, fontWeight: "900", letterSpacing: 5 },
   subtitle: { color: theme.textSecondary, fontSize: 10, letterSpacing: 2, marginTop: 2 },
   statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.orange, shadowColor: theme.orange, shadowOpacity: 0.9, shadowRadius: 8 },
+  heroEmblem: { alignItems: "center", justifyContent: "center", marginTop: 2, marginBottom: 8 },
+  heroRingOuter: { width: 194, height: 194, borderRadius: 100, borderWidth: 1, borderColor: "rgba(255,94,0,0.52)", alignItems: "center", justifyContent: "center", shadowColor: theme.crimson, shadowOpacity: 0.65, shadowRadius: 24, elevation: 8 },
+  heroRingInner: { width: 174, height: 174, borderRadius: 90, borderWidth: 1, borderColor: "rgba(255,107,26,0.24)", backgroundColor: "#100B0D", alignItems: "center", justifyContent: "center" },
+  heroWatch: { color: theme.orangeBright, fontSize: 86, lineHeight: 98, textShadowColor: theme.orange, textShadowRadius: 18 },
+  heroMark: { color: theme.orangeBright, fontSize: 11, fontWeight: "900", letterSpacing: 3, marginTop: -2 },
+  heroMicro: { color: "#8C7370", fontSize: 7, letterSpacing: 1.6, marginTop: 5 },
   sloganWrap: { alignItems: "center", marginVertical: 12 },
   slogan: { color: "#77717A", fontSize: 15, fontWeight: "900", letterSpacing: 2.2 },
   sloganAccent: { color: theme.orange, fontSize: 17, fontWeight: "900", letterSpacing: 4, marginTop: 2 },
@@ -220,7 +252,7 @@ const styles = StyleSheet.create({
   deleteButton: { padding: 8 },
   deleteText: { color: theme.orange, fontSize: 24 },
   keypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12, maxWidth: 330, alignSelf: "center" },
-  key: { width: "29%", aspectRatio: 1, maxWidth: 92, borderRadius: 60, borderWidth: 1, borderColor: theme.orange, backgroundColor: theme.surface, justifyContent: "center", alignItems: "center", shadowColor: theme.crimson, shadowOpacity: 0.18, shadowRadius: 8, elevation: 2 },
+  key: { width: "29%", aspectRatio: 1, maxWidth: 92, borderRadius: 60, borderWidth: 1, borderColor: "rgba(255,107,26,0.72)", backgroundColor: "#171114", justifyContent: "center", alignItems: "center", shadowColor: theme.crimson, shadowOpacity: 0.34, shadowRadius: 12, elevation: 4 },
   keyPressed: { backgroundColor: theme.orangeDim, borderColor: theme.orangeBright },
   keyText: { color: theme.text, fontSize: 28, fontWeight: "600" },
   keyLetters: { color: theme.muted, fontSize: 9, letterSpacing: 2, marginTop: 1 },
