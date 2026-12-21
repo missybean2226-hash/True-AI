@@ -2,7 +2,7 @@ name: Android installable build
 
 on:
   push:
-    branches: [main]
+    branches: [main, ghostline/complete-call-ui-transfer]
   pull_request:
     branches: [main]
   workflow_dispatch:
