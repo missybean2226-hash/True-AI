@@ -201,7 +201,8 @@ class GhostlineCallActivity : Activity() {
   private fun renderTransferPicker() {
     controls.removeAllViews()
     controls.addView(text("TRANSFER CALL", 23, ember, true), matchWrap(8, 4))
-    controls.addView(text("SELECT A DESTINATION", 11, Color.WHITE, true), matchWrap(0, 14))
+    controls.addView(text("SELECT A DESTINATION", 11, Color.WHITE, true), matchWrap(0, 4))
+    controls.addView(text("BLIND HANDOFF  •  NO CONFERENCE", 9, Color.rgb(181, 91, 75), true), matchWrap(0, 14))
     val raw = getSharedPreferences("ghostline_native", MODE_PRIVATE).getString("transfer_slots", "[]") ?: "[]"
     val slots = try { org.json.JSONArray(raw) } catch (_: Exception) { org.json.JSONArray() }
     val names = arrayOf("ALPHA", "BRAVO", "CHARLIE", "DELTA")
