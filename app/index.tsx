@@ -133,7 +133,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.callActions}>
         <NeonButton label="CALL" onPress={startSystemDial} />
-        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Calls open your current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
+        <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Ghostline's native calling service." : "Set Ghostline as your default phone app to use its custom call screens."}</Text>
       </View>
     </ScrollView>
   );
@@ -173,7 +173,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>CALL TRANSFER</Text>
-        <Text style={styles.aboutText}>Saved destinations are ready. Live call transfer still requires native Android Telecom and carrier support; it is not yet enabled.</Text>
+        <Text style={styles.aboutText}>Alpha, Bravo, Charlie and Delta sync to the native in-call transfer screen. Transfer requests require Android 14 or newer and carrier support; a request being accepted does not guarantee the carrier completes the transfer.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
