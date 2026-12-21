@@ -317,9 +317,9 @@ class GhostlineCallActivity : Activity() {
         handler.postDelayed({ GhostlineInCallService.stopDtmf() }, 160)
       }
       grid.addView(b, GridLayout.LayoutParams().apply {
-        width = 0; height = dp(66)
+        width = dp(88); height = dp(88)
         columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-        setMargins(dp(5), dp(4), dp(5), dp(4))
+        setMargins(dp(4), dp(4), dp(4), dp(4))
       })
     }
     controls.addView(grid, LinearLayout.LayoutParams(-1, -2))
