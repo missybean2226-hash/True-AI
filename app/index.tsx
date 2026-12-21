@@ -182,7 +182,7 @@ export default function GhostlineHome() {
       </View>
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>CALL TRANSFER</Text>
-        <Text style={styles.aboutText}>Alpha, Bravo, Charlie and Delta sync to the native in-call transfer screen. Transfer requests require Android 14 or newer and carrier support; a request being accepted does not guarantee the carrier completes the transfer.</Text>
+        <Text style={styles.aboutText}>Alpha, Bravo, Charlie and Delta sync to the native in-call transfer screen. Number transfer requires Android 17/API 37 or newer and an active call that advertises transfer support. This device may not expose that capability.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
