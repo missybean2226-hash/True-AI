@@ -225,7 +225,7 @@ class GhostlineCallActivity : Activity() {
         shape = android.graphics.drawable.GradientDrawable.RECTANGLE
         cornerRadius = dp(20).toFloat()
         setColor(if (danger) Color.argb(225, 76, 7, 20) else panel)
-        setStroke(dp(1), if (danger) crimson else Color.argb(230, glow))
+        setStroke(dp(1), if (danger) crimson else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
       }
       elevation = dp(7).toFloat(); isAllCaps = true
       setOnClickListener { action() }
