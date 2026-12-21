@@ -219,7 +219,9 @@ class GhostlineCallActivity : Activity() {
       GhostlineInCallService.setBluetooth(!GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()); refresh()
     })
     if (audioRow.isNotEmpty()) addActionRow(*audioRow.toTypedArray())
-    val canTransfer = Build.VERSION.SDK_INT >= 34 && GhostlineInCallService.primaryCall()?.state == Call.STATE_ACTIVE
+    val activeCall = GhostlineInCallService.primaryCall()
+    val canTransfer = Build.VERSION.SDK_INT >= 37 &&
+      activeCall?.state == Call.STATE_ACTIVE && activeCall.details.can(0x04000000)
     addActionRow(
       button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
         if (canTransfer) { transferVisible = true; renderTransferPicker() } else Toast.makeText(this,
