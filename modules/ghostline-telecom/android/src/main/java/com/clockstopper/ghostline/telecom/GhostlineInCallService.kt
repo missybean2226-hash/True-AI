@@ -183,11 +183,11 @@ class GhostlineInCallService : InCallService() {
     }
 
     @JvmStatic fun transfer(destination: String): Boolean {
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+      if (Build.VERSION.SDK_INT < 34) return false
       val cleaned = destination.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
       if (cleaned.isBlank()) return false
       val call = primaryCall() ?: return false
-      if (call.state != Call.STATE_ACTIVE || !call.details.can(Call.Details.CAPABILITY_TRANSFER)) return false
+      if (call.state != Call.STATE_ACTIVE) return false
       return try {
         call.transfer(Uri.fromParts("tel", cleaned, null), true)
         true
