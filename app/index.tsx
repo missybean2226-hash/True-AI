@@ -19,7 +19,6 @@ import { theme } from "../src/theme";
 import { isGhostlineDefaultDialer, placeNativeCall, requestGhostlineDefaultDialer, setNativeMicrophoneMuted } from "../modules/ghostline-telecom/src";
 
 type Tab = "dialer" | "recents" | "settings";
-type Screen = Tab | "active" | "incoming";
 
 const KEYS = [
   ["1", ""], ["2", "ABC"], ["3", "DEF"],
@@ -64,39 +63,12 @@ function Header({ subtitle }: { subtitle: string }) {
   );
 }
 
-function GhostTransferButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Open transfer destinations"
-      style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-    >
-      <View style={styles.hoodShape}>
-        <View style={styles.faceShape}>
-          <View style={styles.eyeRow}>
-            <View style={styles.eye} />
-            <View style={styles.eye} />
-          </View>
-        </View>
-      </View>
-      <Text style={styles.ghostButtonLabel}>TRANSFER</Text>
-    </Pressable>
-  );
-}
-
 export default function GhostlineHome() {
-  const [screen, setScreen] = useState<Screen>("dialer");
+
   const [number, setNumber] = useState("");
   const [slots, setSlots] = useState<TransferSlot[]>(EMPTY_SLOTS);
   const [slotModal, setSlotModal] = useState<number | null>(null);
   const [slotDraft, setSlotDraft] = useState("");
-  const [transferOpen, setTransferOpen] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
-  const [muted, setMuted] = useState(false);
-  const [held, setHeld] = useState(false);
-  const [speaker, setSpeaker] = useState(false);
-  const [keypadOpen, setKeypadOpen] = useState(false);
   const [isDefaultDialer, setIsDefaultDialer] = useState(isGhostlineDefaultDialer());
 
   useEffect(() => {
@@ -116,7 +88,7 @@ export default function GhostlineHome() {
     return () => { subscription.remove(); appState.remove(); };
   }, []);
 
-  const activeTab: Tab = screen === "active" || screen === "incoming" ? "dialer" : screen;
+  const activeTab: Tab = screen;
   const digits = useMemo(() => number.replace(/[^0-9+*#]/g, ""), [number]);
 
   const updateSlots = async (next: TransferSlot[]) => {
@@ -156,19 +128,6 @@ export default function GhostlineHome() {
     } catch {
       Alert.alert("Phone app unavailable", "This device did not open the phone dialer.");
     }
-  };
-
-  const confirmTransfer = () => {
-    if (selectedSlot === null || !slots[selectedSlot]?.number) {
-      Alert.alert("Choose a destination", "Select one of the configured phone-number slots first.");
-      return;
-    }
-    setTransferOpen(false);
-    setSelectedSlot(null);
-    Alert.alert(
-      "Transfer not connected",
-      "This build is a visual prototype. It has not connected to Android Telecom or your carrier, so no transfer was attempted and your call was not changed."
-    );
   };
 
   const renderDialer = () => (
@@ -214,80 +173,17 @@ export default function GhostlineHome() {
         <NeonButton label="OPEN PHONE DIALER" onPress={startSystemDial} />
         <Text style={styles.helperText}>{isDefaultDialer ? "Calls are placed through Android Telecom." : "Opens the current Android phone app. Set Ghostline as default to use its native call screen."}</Text>
       </View>
-      <View style={styles.previewRow}>
-        <NeonButton label="PREVIEW ACTIVE CALL" compact onPress={() => setScreen("active")} />
-        <NeonButton label="PREVIEW INCOMING" compact onPress={() => setScreen("incoming")} />
-      </View>
     </ScrollView>
   );
 
-  const renderActive = () => (
-    <ScrollView contentContainerStyle={styles.scrollContent}>
-      <Header subtitle="ACTIVE CALL INTERFACE PREVIEW" />
 
-      <View style={styles.callIdentity}>
-        <View style={styles.avatar}><Text style={styles.avatarGlyph}>G</Text></View>
-        <Text style={styles.callName}>DEMO CALL</Text>
-        <Text style={styles.callNumber}>+1 (555) 010-0000</Text>
-        <Text style={styles.callTimer}>00:42</Text>
-      </View>
-      <View style={styles.callControls}>
-        <NeonButton compact label="MUTE" accessibilityLabel="Toggle microphone mute" onPress={() => {
-          const next = !muted;
-          const applied = setNativeMicrophoneMuted(next);
-          if (!applied) {
-            Alert.alert("No managed live call", "Ghostline is still in preview mode and does not own a live cellular call. No microphone setting was changed.");
-            return;
-          }
-          setMuted(next);
-        }} />
-        <NeonButton compact label={held ? "RESUME" : "HOLD"} onPress={() => setHeld(value => !value)} />
-        <NeonButton compact label={speaker ? "EARPIECE" : "SPEAKER"} onPress={() => setSpeaker(value => !value)} />
-        <NeonButton compact label="KEYPAD" onPress={() => setKeypadOpen(value => !value)} />
-        <NeonButton compact label="BLUETOOTH" onPress={() => Alert.alert("Not connected", "Bluetooth call routing will be wired to Android Telecom in the native dialer phase.")} />
-      </View>
-      {keypadOpen && (
-        <View style={styles.inlineKeypad}>
-          {["1","2","3","4","5","6","7","8","9","*","0","#"].map(key => (
-            <Pressable key={key} onPress={() => Alert.alert("DTMF preview", "DTMF tones are not connected in simulation mode.")} style={styles.inlineKey}>
-              <Text style={styles.inlineKeyText}>{key}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <View style={styles.transferArea}>
-        <GhostTransferButton onPress={() => setTransferOpen(true)} />
-        <Text style={styles.helperText}>Choose one of your four saved destinations.</Text>
-      </View>
-      <NeonButton label="END PREVIEW" danger onPress={() => { setScreen("dialer"); setKeypadOpen(false); }} />
-    </ScrollView>
-  );
-
-  const renderIncoming = () => (
-    <View style={styles.screenPad}>
-      <Header subtitle="INCOMING CALL PREVIEW" />
-
-      <View style={styles.incomingCenter}>
-        <View style={styles.avatarLarge}><Text style={styles.avatarGlyph}>G</Text></View>
-        <Text style={styles.incomingTitle}>INCOMING DEMO</Text>
-        <Text style={styles.callNumber}>+1 (555) 010-0000</Text>
-        <Text style={styles.helperText}>Preview only. No real call is ringing.</Text>
-      </View>
-      <View style={styles.previewRow}>
-        <NeonButton label="DECLINE" danger onPress={() => setScreen("dialer")} />
-        <NeonButton label="ANSWER PREVIEW" onPress={() => setScreen("active")} />
-      </View>
-    </View>
-  );
-
-  const renderRecents = () => (
     <View style={styles.screenPad}>
       <Header subtitle="RECENT ACTIVITY" />
 
       <View style={styles.emptyState}>
         <Text style={styles.emptyMark}>◌</Text>
-        <Text style={styles.emptyTitle}>NO CALL HISTORY</Text>
-        <Text style={styles.helperText}>Real call history will appear here after native Android Telecom integration.</Text>
+        <Text style={styles.emptyTitle}>NO RECENT CALLS</Text>
+        <Text style={styles.helperText}>Your recent calls will appear here when call-log access is enabled.</Text>
       </View>
     </View>
   );
@@ -318,11 +214,9 @@ export default function GhostlineHome() {
           else Alert.alert("Confirm in Android", "Choose Ghostline in the Android system prompt. You can change the default phone app in Android Settings at any time.");
         }} /></View>}
       </View>
-      <Text style={styles.sectionTitle}>PREVIEW TOOLS</Text>
-      <NeonButton label="PREVIEW INCOMING CALL" onPress={() => setScreen("incoming")} />
       <View style={styles.aboutCard}>
         <Text style={styles.aboutTitle}>TELECOM STATUS</Text>
-        <Text style={styles.aboutText}>Native incoming and ongoing call screens are handled by Android Telecom after Ghostline is approved as the default phone app. Carrier transfer remains separately capability-gated and is not enabled in this build.</Text>
+        <Text style={styles.aboutText}>Android Telecom handles incoming and ongoing calls while Ghostline is the default phone app. Transfer controls will appear here only after native call-transfer support is implemented and verified.</Text>
       </View>
       <Text style={styles.versionText}>GHOSTLINE • PRIVATE BUILD 0.1.0</Text>
     </ScrollView>
@@ -333,8 +227,6 @@ export default function GhostlineHome() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.flex}>
           {screen === "dialer" && renderDialer()}
-          {screen === "active" && renderActive()}
-          {screen === "incoming" && renderIncoming()}
           {screen === "recents" && renderRecents()}
           {screen === "settings" && renderSettings()}
           {(screen === "dialer" || screen === "recents" || screen === "settings") && (
@@ -374,28 +266,6 @@ export default function GhostlineHome() {
         </View>
       </Modal>
 
-      <Modal visible={transferOpen} transparent animationType="slide" onRequestClose={() => setTransferOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>SELECT DESTINATION</Text>
-            <Text style={styles.helperText}>Transfer is disabled until native Telecom reports support for this call.</Text>
-            {slots.map((slot, index) => (
-              <Pressable key={index} onPress={() => slot.number && setSelectedSlot(index)} style={[styles.slotCard, selectedSlot === index && styles.slotSelected, !slot.number && styles.slotDisabled]}>
-                <View style={styles.slotIndex}><Text style={styles.slotIndexText}>0{index + 1}</Text></View>
-                <View style={styles.slotInfo}>
-                  <Text style={styles.slotLabel}>{slot.label}</Text>
-                  <Text style={styles.slotNumber}>{slot.number || "NOT CONFIGURED"}</Text>
-                </View>
-                <Text style={styles.editMark}>{selectedSlot === index ? "✓" : "○"}</Text>
-              </Pressable>
-            ))}
-            <View style={styles.modalActions}>
-              <NeonButton compact label="CLOSE" onPress={() => setTransferOpen(false)} />
-              <NeonButton compact label="CONTINUE" onPress={confirmTransfer} />
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -436,43 +306,7 @@ const styles = StyleSheet.create({
   tabIcon: { color: theme.muted, fontSize: 20 },
   tabText: { color: theme.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
   tabActive: { color: theme.orangeBright },
-  callIdentity: { alignItems: "center", paddingVertical: 18 },
-  avatar: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: theme.orange, backgroundColor: theme.surfaceRaised, alignItems: "center", justifyContent: "center", marginBottom: 16 },
-  avatarLarge: { width: 124, height: 124, borderRadius: 62, borderWidth: 2, borderColor: theme.orange, backgroundColor: theme.surfaceRaised, alignItems: "center", justifyContent: "center", marginBottom: 22 },
-  avatarGlyph: { color: theme.orangeBright, fontSize: 48, fontWeight: "900" },
-  callName: { color: theme.text, fontSize: 20, fontWeight: "900", letterSpacing: 3 },
-  callNumber: { color: theme.textSecondary, fontSize: 14, marginTop: 7, letterSpacing: 1 },
-  callTimer: { color: theme.orange, fontSize: 16, marginTop: 12, letterSpacing: 3 },
-  callControls: { flexDirection: "row", flexWrap: "wrap", gap: 9, marginTop: 12 },
-  inlineKeypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginVertical: 12 },
-  inlineKey: { width: "28%", padding: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 14, alignItems: "center", backgroundColor: theme.surface },
-  inlineKeyText: { color: theme.text, fontSize: 19 },
-  transferArea: { alignItems: "center", marginVertical: 18 },
-  ghostButton: { alignItems: "center", padding: 8 },
-  hoodShape: { width: 94, height: 94, borderRadius: 47, backgroundColor: "#171317", borderWidth: 2, borderColor: theme.orange, alignItems: "center", justifyContent: "center", shadowColor: theme.crimson, shadowOpacity: 0.75, shadowRadius: 15, elevation: 7 },
-  faceShape: { width: 48, height: 58, borderTopLeftRadius: 25, borderTopRightRadius: 25, borderBottomLeftRadius: 18, borderBottomRightRadius: 18, backgroundColor: "#050506", borderWidth: 1, borderColor: "#4B251A", justifyContent: "center", alignItems: "center" },
-  eyeRow: { flexDirection: "row", gap: 13 },
-  eye: { width: 7, height: 4, borderRadius: 5, backgroundColor: theme.crimson, shadowColor: theme.crimson, shadowOpacity: 1, shadowRadius: 6 },
-  ghostButtonLabel: { color: theme.orangeBright, fontSize: 10, fontWeight: "900", letterSpacing: 3, marginTop: 9 },
-  incomingCenter: { flex: 1, alignItems: "center", justifyContent: "center" },
-  incomingTitle: { color: theme.text, fontSize: 23, fontWeight: "900", letterSpacing: 3 },
-  emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 25 },
-  emptyMark: { color: theme.orange, fontSize: 58, marginBottom: 10 },
-  emptyTitle: { color: theme.text, fontSize: 18, fontWeight: "900", letterSpacing: 3 },
-  sectionTitle: { color: theme.orangeBright, fontSize: 13, fontWeight: "900", letterSpacing: 2, marginTop: 10, marginBottom: 10 },
-  slotCard: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 14, padding: 13, marginBottom: 9 },
-  slotSelected: { borderColor: theme.orange, backgroundColor: theme.orangeDim },
-  slotDisabled: { opacity: 0.55 },
-  slotIndex: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: theme.orange, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  slotIndexText: { color: theme.orange, fontWeight: "900", fontSize: 12 },
-  slotInfo: { flex: 1 },
-  slotLabel: { color: theme.textSecondary, fontSize: 9, letterSpacing: 1.5, fontWeight: "800" },
-  slotNumber: { color: theme.text, fontSize: 14, marginTop: 4 },
-  editMark: { color: theme.orange, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  aboutCard: { borderWidth: 1, borderColor: theme.border, borderRadius: 14, backgroundColor: theme.surface, padding: 15, marginTop: 18 },
-  aboutTitle: { color: theme.orange, fontSize: 11, fontWeight: "900", letterSpacing: 2, marginBottom: 7 },
-  aboutText: { color: theme.textSecondary, fontSize: 12, lineHeight: 19 },
-  versionText: { color: theme.muted, textAlign: "center", fontSize: 9, letterSpacing: 2, marginTop: 25 },
+ color: theme.muted, textAlign: "center", fontSize: 9, letterSpacing: 2, marginTop: 25 },
   modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.82)", justifyContent: "center", padding: 20 },
   modalCard: { backgroundColor: theme.surface, borderRadius: 20, borderWidth: 1, borderColor: theme.orange, padding: 18, gap: 12 },
   modalTitle: { color: theme.orangeBright, fontSize: 17, fontWeight: "900", letterSpacing: 2 },
