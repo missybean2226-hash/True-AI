@@ -109,6 +109,15 @@ export default function GhostlineHome() {
   const renderDialer = () => (
     <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <Header subtitle="PRIVATE CELLULAR INTERFACE" />
+      <View style={styles.heroEmblem}>
+        <View style={styles.heroRingOuter}>
+          <View style={styles.heroRingInner}>
+            <Text style={styles.heroWatch}>◷</Text>
+            <Text style={styles.heroMark}>CLOCKSTOPPER</Text>
+            <Text style={styles.heroMicro}>SILENCE ABOVE ALL ELSE</Text>
+          </View>
+        </View>
+      </View>
       <View style={styles.sloganWrap}>
         <Text style={styles.slogan}>WE DO NOT FORGIVE.</Text>
         <Text style={styles.slogan}>WE DO NOT FORGET.</Text>
@@ -224,6 +233,12 @@ const styles = StyleSheet.create({
   brand: { color: theme.orangeBright, fontSize: 28, fontWeight: "900", letterSpacing: 5 },
   subtitle: { color: theme.textSecondary, fontSize: 10, letterSpacing: 2, marginTop: 2 },
   statusDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: theme.orange, shadowColor: theme.orange, shadowOpacity: 0.9, shadowRadius: 8 },
+  heroEmblem: { alignItems: "center", justifyContent: "center", marginTop: 2, marginBottom: 8 },
+  heroRingOuter: { width: 194, height: 194, borderRadius: 100, borderWidth: 1, borderColor: "rgba(255,94,0,0.52)", alignItems: "center", justifyContent: "center", shadowColor: theme.crimson, shadowOpacity: 0.65, shadowRadius: 24, elevation: 8 },
+  heroRingInner: { width: 174, height: 174, borderRadius: 90, borderWidth: 1, borderColor: "rgba(255,107,26,0.24)", backgroundColor: "#100B0D", alignItems: "center", justifyContent: "center" },
+  heroWatch: { color: theme.orangeBright, fontSize: 86, lineHeight: 98, textShadowColor: theme.orange, textShadowRadius: 18 },
+  heroMark: { color: theme.orangeBright, fontSize: 11, fontWeight: "900", letterSpacing: 3, marginTop: -2 },
+  heroMicro: { color: "#8C7370", fontSize: 7, letterSpacing: 1.6, marginTop: 5 },
   sloganWrap: { alignItems: "center", marginVertical: 12 },
   slogan: { color: "#77717A", fontSize: 15, fontWeight: "900", letterSpacing: 2.2 },
   sloganAccent: { color: theme.orange, fontSize: 17, fontWeight: "900", letterSpacing: 4, marginTop: 2 },
@@ -232,7 +247,7 @@ const styles = StyleSheet.create({
   deleteButton: { padding: 8 },
   deleteText: { color: theme.orange, fontSize: 24 },
   keypad: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12, maxWidth: 330, alignSelf: "center" },
-  key: { width: "29%", aspectRatio: 1, maxWidth: 92, borderRadius: 60, borderWidth: 1, borderColor: theme.orange, backgroundColor: theme.surface, justifyContent: "center", alignItems: "center", shadowColor: theme.crimson, shadowOpacity: 0.18, shadowRadius: 8, elevation: 2 },
+  key: { width: "29%", aspectRatio: 1, maxWidth: 92, borderRadius: 60, borderWidth: 1, borderColor: "rgba(255,107,26,0.72)", backgroundColor: "#171114", justifyContent: "center", alignItems: "center", shadowColor: theme.crimson, shadowOpacity: 0.34, shadowRadius: 12, elevation: 4 },
   keyPressed: { backgroundColor: theme.orangeDim, borderColor: theme.orangeBright },
   keyText: { color: theme.text, fontSize: 28, fontWeight: "600" },
   keyLetters: { color: theme.muted, fontSize: 9, letterSpacing: 2, marginTop: 1 },
