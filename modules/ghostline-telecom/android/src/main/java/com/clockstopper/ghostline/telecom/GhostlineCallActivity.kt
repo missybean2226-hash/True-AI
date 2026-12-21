@@ -37,6 +37,8 @@ class GhostlineCallActivity : Activity() {
   private var transferPending = false
   private var transferReleaseShown = false
   private var transferDestination = ""
+  private var callWaitStartedAt = 0L
+  private var callWaitExpiredShown = false
   private val orange = Color.rgb(255, 94, 0)
   private val ember = Color.rgb(255, 116, 28)
   private val crimson = Color.rgb(217, 4, 41)
@@ -53,6 +55,7 @@ class GhostlineCallActivity : Activity() {
     window.navigationBarColor = Color.rgb(8, 5, 6)
     window.decorView.systemUiVisibility = 0
     keypadVisible = intent?.getBooleanExtra("show_dialpad", false) ?: false
+    callWaitStartedAt = System.currentTimeMillis()
     buildUi()
     refresh()
   }
@@ -60,6 +63,10 @@ class GhostlineCallActivity : Activity() {
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent); setIntent(intent)
     if (intent.getBooleanExtra("show_dialpad", false)) keypadVisible = true
+    if (GhostlineInCallService.primaryCall() == null) {
+      callWaitStartedAt = System.currentTimeMillis()
+      callWaitExpiredShown = false
+    }
     refresh()
   }
   override fun onResume() { super.onResume(); handler.post(poll) }
@@ -132,8 +139,31 @@ class GhostlineCallActivity : Activity() {
         }
         return
       }
-      finish(); return
+      val waited = System.currentTimeMillis() - callWaitStartedAt
+      if (callWaitStartedAt > 0L && waited < 20_000L) {
+        title.text = "CONNECTING CALL"
+        number.text = "WAITING FOR TELECOM"
+        state.text = "ESTABLISHING CELLULAR CALL"
+        timer.text = ""
+        controls.removeAllViews()
+        controls.addView(text("SECURE LINE INITIALIZING", 12, ember, true), matchWrap(12, 8))
+        return
+      }
+      if (!callWaitExpiredShown && callWaitStartedAt > 0L) {
+        callWaitExpiredShown = true
+        title.text = "CALL UNAVAILABLE"
+        number.text = "NO ACTIVE TELECOM CALL"
+        state.text = "CALL COULD NOT BE CONNECTED"
+        timer.text = ""
+        controls.removeAllViews()
+        controls.addView(text("CHECK DEFAULT PHONE APP AND TELECOM PERMISSIONS", 10, ember, true), matchWrap(12, 8))
+        handler.postDelayed({ if (!isFinishing) finish() }, 2200)
+        return
+      }
+      if (callWaitStartedAt == 0L) finish()
+      return
     }
+    callWaitStartedAt = 0L
     val incoming = call.state == Call.STATE_RINGING
     number.text = if (transferPending) "CALL HANDOFF" else (call.details.callerDisplayName ?: call.details.handle?.schemeSpecificPart ?: "Unknown caller")
     title.text = if (transferPending) "TRANSFER IN PROGRESS" else if (incoming) "INCOMING CALL" else "CALL IN PROGRESS"
