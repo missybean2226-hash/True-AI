@@ -21,7 +21,7 @@ export async function loadTransferSlots(): Promise<TransferSlot[]> {
     return parsed.map((item, index) => {
       const value = item as Partial<TransferSlot>;
       return {
-        label: typeof value.label === "string" ? value.label.slice(0, 24) : EMPTY_SLOTS[index].label,
+        label: ["Alpha", "Bravo", "Charlie", "Delta"][index],
         number: typeof value.number === "string" ? value.number.slice(0, 32) : ""
       };
     });
