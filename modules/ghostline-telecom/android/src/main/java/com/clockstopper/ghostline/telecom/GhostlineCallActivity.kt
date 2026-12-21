@@ -79,8 +79,16 @@ class GhostlineCallActivity : Activity() {
     }
     root.addView(brand, matchWrap())
     root.addView(text("WE DO NOT FORGIVE  •  WE DO NOT FORGET", 9, Color.LTGRAY, true), matchWrap(0, 2))
-    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 9))
-    title = text("CALL", 18, Color.WHITE, true); root.addView(title, matchWrap(0, 8))
+    root.addView(text("EXPECT US.", 12, orange, true), matchWrap(0, 3))
+    root.addView(text("PRIVATE CELLULAR INTERFACE", 8, Color.rgb(143, 112, 105), true), matchWrap(0, 12))
+    title = text("CALL", 18, Color.WHITE, true).apply {
+      setPadding(dp(18), dp(7), dp(18), dp(7))
+      background = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat()
+        setColor(Color.argb(150, 24, 13, 15))
+        setStroke(dp(1), Color.argb(150, 255, 94, 0))
+      }
+    }; root.addView(title, matchWrap(0, 10))
     number = text("", 22, Color.WHITE, true); root.addView(number, matchWrap(0, 4))
     state = text("Connecting", 12, ember, false); root.addView(state, matchWrap(0, 3))
     timer = text("", 17, ember, true); root.addView(timer, matchWrap(0, 10))
@@ -96,7 +104,14 @@ class GhostlineCallActivity : Activity() {
       orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
       setPadding(dp(4), dp(5), dp(4), dp(2))
     }
-    footer.addView(text("◷", 38, ember, true), LinearLayout.LayoutParams(dp(56), dp(48)))
+    footer.addView(text("◷", 38, ember, true).apply {
+      background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(Color.argb(115, 25, 11, 12))
+        setStroke(dp(1), Color.argb(185, 255, 94, 0))
+      }
+      setShadowLayer(14f, 0f, 0f, orange)
+    }, LinearLayout.LayoutParams(dp(56), dp(56)))
     val footerText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     footerText.addView(text("CLOCKSTOPPER", 12, ember, true).apply { gravity = Gravity.START })
     footerText.addView(text("SILENCE ABOVE ALL ELSE", 8, Color.LTGRAY, true).apply { gravity = Gravity.START })
@@ -173,10 +188,7 @@ class GhostlineCallActivity : Activity() {
     if (snapshot["bluetoothAvailable"].toString().toBoolean()) audioRow.add(button("BLUETOOTH", orange) {
       GhostlineInCallService.setBluetooth(!GhostlineInCallService.snapshot()["bluetooth"].toString().toBoolean()); refresh()
     })
-    audioRow.add(button("ADD CALL", orange) {
-      Toast.makeText(this, "Use your carrier's supported add-call flow.", Toast.LENGTH_LONG).show()
-    })
-    addActionRow(*audioRow.toTypedArray())
+    if (audioRow.isNotEmpty()) addActionRow(*audioRow.toTypedArray())
     val canTransfer = Build.VERSION.SDK_INT >= 34 && GhostlineInCallService.primaryCall()?.state == Call.STATE_ACTIVE
     addActionRow(
       button(if (canTransfer) "TRANSFER" else "TRANSFER UNAVAILABLE", if (canTransfer) ember else Color.DKGRAY) {
@@ -266,11 +278,13 @@ class GhostlineCallActivity : Activity() {
       setTextColor(Color.WHITE)
       background = android.graphics.drawable.GradientDrawable().apply {
         shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-        cornerRadius = dp(20).toFloat()
-        setColor(if (danger) Color.argb(225, 76, 7, 20) else panel)
-        setStroke(dp(1), if (danger) crimson else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
+        cornerRadius = dp(28).toFloat()
+        setColor(if (danger) Color.argb(232, 62, 7, 19) else Color.argb(220, 25, 15, 17))
+        setStroke(dp(1), if (danger) Color.argb(245, crimson) else Color.argb(230, Color.red(glow), Color.green(glow), Color.blue(glow)))
       }
-      elevation = dp(7).toFloat(); isAllCaps = true
+      setPadding(dp(10), dp(8), dp(10), dp(8))
+      minHeight = dp(58)
+      elevation = dp(9).toFloat(); isAllCaps = true
       setOnClickListener { action() }
     }
 
